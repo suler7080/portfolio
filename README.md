@@ -1,13 +1,14 @@
-# Nguyễn Minh Khoa — Portfolio
+# Bùi Duy Quang — Portfolio
 
 > Full-Stack Developer · React · Node.js · PostgreSQL
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-minhkhoa.dev-8b5cf6?style=for-the-badge)](https://minhkhoa.dev)
-[![GitHub](https://img.shields.io/badge/GitHub-minhkhoa--dev-181717?style=for-the-badge&logo=github)](https://github.com/minhkhoa-dev)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-suler7080.github.io/portfolio-8b5cf6?style=for-the-badge)](https://suler7080.github.io/portfolio)
+[![GitHub](https://img.shields.io/badge/GitHub-suler7080-181717?style=for-the-badge&logo=github)](https://github.com/suler7080)
 
 ## 📸 Preview
 
-Portfolio cá nhân được xây dựng bằng HTML, CSS, Vanilla JS thuần — không framework, không overhead.
+Portfolio cá nhân được xây dựng bằng HTML, CSS, Vanilla JS thuần — không framework, không overhead.  
+Bao gồm **Admin Panel (CMS)** để chỉnh sửa nội dung trực tiếp qua giao diện, không cần chạm vào code.
 
 ## 🚀 Tính năng
 
@@ -18,17 +19,23 @@ Portfolio cá nhân được xây dựng bằng HTML, CSS, Vanilla JS thuần �
 - **Contact** form có validation + các kênh liên lạc rõ ràng
 - **Responsive** mobile-first, hoạt động tốt trên mọi thiết bị
 - Scroll reveal animations, active nav highlight, smooth scroll
+- **CMS Admin Panel** (`admin.html`) — chỉnh nội dung qua UI, lưu vào localStorage
 
 ## 🗂️ Cấu trúc thư mục
 
 ```
 portfolio/
-├── index.html
+├── index.html          ← Public view
+├── admin.html          ← Admin CMS panel (password: admin123)
 ├── assets/
 │   ├── css/
-│   │   └── style.css
+│   │   ├── style.css   ← Portfolio styles
+│   │   └── admin.css   ← Admin panel styles
 │   ├── js/
-│   │   └── main.js
+│   │   ├── data.js     ← Data layer (localStorage)
+│   │   ├── render.js   ← Render engine
+│   │   ├── main.js     ← Portfolio interactions
+│   │   └── admin.js    ← Admin logic
 │   └── img/
 │       ├── project_ecommerce.jpg
 │       ├── project_chat.jpg
@@ -47,6 +54,17 @@ Chỉ cần mở `index.html` trong trình duyệt — không cần build step, 
 npx serve .
 ```
 
+## 🔐 Admin Panel
+
+Mở `admin.html` trong trình duyệt, đăng nhập bằng password mặc định `admin123`.
+
+Có thể chỉnh sửa:
+- **Hero**: tên, tagline, typed phrases, chips
+- **About**: bio, trạng thái, số liệu
+- **Skills**: thêm/xoá nhóm và kỹ năng, toggle primary
+- **Projects**: thêm/sửa/xoá dự án, upload ảnh, badge, case study
+- **Contact**: email, GitHub, LinkedIn
+
 ## 📋 Checklist Portfolio
 
 - [x] Hero / Landing rõ ràng
@@ -62,9 +80,7 @@ npx serve .
 
 ## 📞 Liên hệ
 
-- Email: minhkhoa.dev@gmail.com
-- GitHub: [github.com/minhkhoa-dev](https://github.com/minhkhoa-dev)
-- LinkedIn: [linkedin.com/in/minhkhoa-dev](https://linkedin.com/in/minhkhoa-dev)
+- GitHub: [github.com/suler7080](https://github.com/suler7080)
 
 ---
 *Built with ❤️ and too much coffee.*
