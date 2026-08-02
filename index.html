@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Portfolio — Full-Stack Developer · React · Node.js · PostgreSQL" />
+  <meta name="keywords" content="full-stack developer, react, nodejs, portfolio, vietnam developer" />
+  <meta property="og:type" content="website" />
+  <title>Portfolio</title><!-- updated by render.js -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+  <!-- ===== NAV ===== -->
+  <nav class="nav" id="nav">
+    <div class="nav__inner">
+      <a class="nav__logo" href="#hero" id="navLogo">DQ<span class="accent">.</span></a>
+      <ul class="nav__links" id="navLinks">
+        <li><a href="#about">About</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <button class="nav__hamburger" id="hamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===== SECTIONS (filled by render.js) ===== -->
+  <section class="hero"           id="hero"></section>
+  <section class="section about"  id="about"></section>
+  <section class="section skills" id="skills"></section>
+  <section class="section projects" id="projects"></section>
+  <section class="section contact" id="contact"></section>
+
+  <!-- ===== FOOTER (filled by render.js) ===== -->
+  <footer class="footer" id="footer"></footer>
+
+  <!-- Scripts: data → render → interactions -->
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/render.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
