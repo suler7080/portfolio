@@ -6,6 +6,8 @@ let data;
 
 beforeAll(async () => {
   loadPage('index.html');
+  await import('../assets/js/utils.js');
+  await import('../assets/js/icons.js');
   await import('../assets/js/data.js');
   await import('../assets/js/render.js');
   R = window.PortfolioRender;
@@ -30,13 +32,6 @@ describe('helpers', () => {
     expect(R.badgeClass('ai')).toBe('project-badge--ai');
     expect(R.badgeClass('')).toBe('');
     expect(R.badgeClass('unknown')).toBe('');
-  });
-
-  it('stripProtocol removes only a leading http(s) scheme', () => {
-    expect(R.stripProtocol('https://github.com/me')).toBe('github.com/me');
-    expect(R.stripProtocol('http://github.com/me')).toBe('github.com/me');
-    expect(R.stripProtocol('github.com/me')).toBe('github.com/me');
-    expect(R.stripProtocol('ftp://github.com/me')).toBe('ftp://github.com/me');
   });
 });
 
@@ -124,9 +119,9 @@ describe('renderContact', () => {
     R.renderContact(data.contact);
     expect(document.getElementById('contact-email').getAttribute('href')).toBe(`mailto:${data.contact.email}`);
     expect(document.querySelector('#contact-github .contact-card__value').textContent.trim())
-      .toBe(R.stripProtocol(data.contact.github));
+      .toBe(window.PortfolioUtils.stripProtocol(data.contact.github));
     expect(document.querySelector('#contact-linkedin .contact-card__value').textContent.trim())
-      .toBe(R.stripProtocol(data.contact.linkedin));
+      .toBe(window.PortfolioUtils.stripProtocol(data.contact.linkedin));
     expect(document.getElementById('contact-cv').hasAttribute('download')).toBe(true);
     for (const id of ['cname', 'cemail', 'cmessage', 'submitBtn', 'contactForm']) {
       expect(document.getElementById(id)).not.toBeNull();

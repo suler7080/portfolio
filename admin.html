@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="assets/css/base.css"/>
   <link rel="stylesheet" href="assets/css/admin.css"/>
 </head>
 <body>
@@ -19,7 +20,7 @@
     <h1>Portfolio Admin</h1>
     <p>Đăng nhập để chỉnh sửa nội dung portfolio của bạn</p>
     <div class="login-hint">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <i data-icon="info" data-icon-size="14"></i>
       Password mặc định: <code>admin123</code>
     </div>
     <form id="loginForm" autocomplete="off">
@@ -49,38 +50,38 @@
     </div>
     <nav class="sidebar-nav">
       <button class="sidebar-link active" data-section="hero">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <i data-icon="zap" data-icon-size="16"></i>
         Hero
         <span class="sidebar-dirty-dot"></span>
       </button>
       <button class="sidebar-link" data-section="about">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <i data-icon="user" data-icon-size="16"></i>
         About
         <span class="sidebar-dirty-dot"></span>
       </button>
       <button class="sidebar-link" data-section="skills">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <i data-icon="code" data-icon-size="16"></i>
         Skills
         <span class="sidebar-dirty-dot"></span>
       </button>
       <button class="sidebar-link" data-section="projects">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <i data-icon="server" data-icon-size="16"></i>
         Projects
         <span class="sidebar-dirty-dot"></span>
       </button>
       <button class="sidebar-link" data-section="contact">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        <i data-icon="mail" data-icon-size="16"></i>
         Contact
         <span class="sidebar-dirty-dot"></span>
       </button>
     </nav>
     <div class="sidebar-footer">
       <a href="index.html" target="_blank" class="btn-view-site">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <i data-icon="external" data-icon-size="14"></i>
         Xem Portfolio
       </a>
       <button class="btn-logout" id="logoutBtn">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <i data-icon="logout" data-icon-size="14"></i>
         Đăng xuất
       </button>
     </div>
@@ -98,7 +99,7 @@
       <div class="topbar-actions">
         <button class="btn-reset-section" id="btnResetSection">↺ Reset về mặc định</button>
         <button class="btn-save-section"  id="btnSaveSection">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <i data-icon="save" data-icon-size="15"></i>
           Lưu thay đổi
         </button>
       </div>
@@ -108,7 +109,7 @@
     <div class="admin-panel active" id="panel-hero">
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <i data-icon="info" data-icon-size="14"></i>
           Thông tin cơ bản
         </div>
         <div class="form-row">
@@ -129,7 +130,7 @@
 
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <i data-icon="zap" data-icon-size="14"></i>
           Typed Phrases
         </div>
         <div class="form-group">
@@ -153,7 +154,7 @@
     <div class="admin-panel" id="panel-about">
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <i data-icon="user" data-icon-size="14"></i>
           Thông tin cá nhân
         </div>
         <div class="form-group">
@@ -176,7 +177,7 @@
 
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+          <i data-icon="barChart" data-icon-size="14"></i>
           Số liệu nổi bật (4 ô)
         </div>
         <div id="about-stats-wrap">
@@ -189,7 +190,7 @@
     <div class="admin-panel" id="panel-skills">
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <i data-icon="code" data-icon-size="14"></i>
           Nhóm kỹ năng
           <span class="label-hint" style="font-weight:400;margin-left:8px">Click ★ để toggle primary (nổi bật)</span>
         </div>
@@ -197,7 +198,7 @@
           <!-- generated by JS -->
         </div>
         <button class="btn-add-group" id="btnAddSkillGroup">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <i data-icon="plusCircle" data-icon-size="16"></i>
           Thêm nhóm skill mới
         </button>
       </div>
@@ -207,7 +208,7 @@
     <div class="admin-panel" id="panel-projects">
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <i data-icon="server" data-icon-size="14"></i>
           Danh sách Projects
           <span class="label-hint" style="font-weight:400;margin-left:8px">Kéo để sắp xếp lại thứ tự</span>
         </div>
@@ -215,7 +216,7 @@
           <!-- generated by JS -->
         </div>
         <button class="btn-add-project" id="btnAddProject">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <i data-icon="plusCircle" data-icon-size="16"></i>
           Thêm project mới
         </button>
       </div>
@@ -225,7 +226,7 @@
     <div class="admin-panel" id="panel-contact">
       <div class="form-section">
         <div class="form-section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <i data-icon="mail" data-icon-size="14"></i>
           Thông tin liên hệ
         </div>
         <div class="form-group">
@@ -268,7 +269,7 @@
         <label>Ảnh thumbnail</label>
         <div class="img-preview-wrap" id="imgPreviewWrap">
           <div class="img-preview-placeholder">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <i data-icon="image" data-icon-size="32" data-icon-stroke="1.5"></i>
             <span>Chưa có ảnh</span>
           </div>
         </div>
@@ -350,7 +351,7 @@
       <div class="divider"></div>
 
       <div class="form-section-title" style="margin-bottom:16px">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <i data-icon="info" data-icon-size="14"></i>
         Case Study (tuỳ chọn)
       </div>
       <div class="form-group">
@@ -376,6 +377,8 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<script src="assets/js/utils.js"></script>
+<script src="assets/js/icons.js"></script>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/admin.js"></script>
 </body>

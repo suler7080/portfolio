@@ -9,6 +9,8 @@ let reload;
 
 beforeAll(async () => {
   loadPage('admin.html');
+  await import('../assets/js/utils.js');
+  await import('../assets/js/icons.js');
   await import('../assets/js/data.js');
   await import('../assets/js/admin.js');
 

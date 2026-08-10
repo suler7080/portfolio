@@ -25,6 +25,8 @@ beforeAll(async () => {
   vi.useFakeTimers();
 
   loadPage('index.html');
+  await import('../assets/js/utils.js');
+  await import('../assets/js/icons.js');
   await import('../assets/js/data.js');
   await import('../assets/js/render.js');
   await import('../assets/js/main.js');

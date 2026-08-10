@@ -6,15 +6,15 @@
   --a-sidebar:   #0f0f1a;
   --a-card:      #141420;
   --a-card-2:    #18182a;
-  --a-border:    rgba(255,255,255,0.07);
+  --a-border:    var(--brand-hairline);
   --a-border-h:  rgba(139,92,246,0.45);
 
-  --a-accent:    #8b5cf6;
-  --a-accent-2:  #06b6d4;
-  --a-accent-grd: linear-gradient(135deg,#8b5cf6 0%,#06b6d4 100%);
+  --a-accent:    var(--brand-accent);
+  --a-accent-2:  var(--brand-accent-2);
+  --a-accent-grd: var(--brand-gradient);
 
-  --a-text:    #e2e8f0;
-  --a-muted:   #64748b;
+  --a-text:    var(--brand-text);
+  --a-muted:   var(--brand-muted);
   --a-muted-2: #94a3b8;
   --a-success: #22c55e;
   --a-danger:  #ef4444;
@@ -22,13 +22,12 @@
 
   --a-sidebar-w: 256px;
   --a-radius:    10px;
-  --a-transition: 0.22s cubic-bezier(.4,0,.2,1);
+  --a-transition: 0.22s var(--brand-ease);
 }
 
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{font-size:16px}
+/* Shared reset lives in base.css */
 body{
-  font-family:'Inter',system-ui,sans-serif;
+  font-family:var(--font-sans);
   background:var(--a-bg);
   color:var(--a-text);
   line-height:1.6;
@@ -36,11 +35,7 @@ body{
   height:100vh;
   overflow:hidden;
 }
-img{display:block;max-width:100%}
-a{color:inherit;text-decoration:none}
-button{font-family:inherit;cursor:pointer;border:none;background:none}
 input,textarea,select{font-family:inherit;color:var(--a-text)}
-ul{list-style:none}
 
 /* ── Login ──────────────────────────────────── */
 .login-overlay{
@@ -49,7 +44,6 @@ ul{list-style:none}
   display:flex;align-items:center;justify-content:center;
   z-index:200;
 }
-.login-overlay.hidden{display:none}
 
 .login-card{
   width:100%;max-width:420px;
@@ -79,7 +73,7 @@ ul{list-style:none}
 .login-hint code{
   background:rgba(139,92,246,.15);
   color:#c4b5fd;padding:2px 6px;border-radius:4px;
-  font-family:'Fira Code',monospace;font-size:.85rem;
+  font-family:var(--font-mono);font-size:.85rem;
 }
 .login-form-group{margin-bottom:20px}
 .login-form-group label{
@@ -102,7 +96,6 @@ ul{list-style:none}
   background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);
   border-radius:var(--a-radius);font-size:.85rem;color:#fca5a5;
 }
-.login-error.hidden{display:none}
 .btn-login{
   width:100%;padding:13px;
   background:var(--a-accent-grd);
@@ -118,7 +111,6 @@ ul{list-style:none}
   display:flex;height:100vh;
   transition:opacity var(--a-transition);
 }
-.admin-shell.hidden{display:none}
 
 /* ── Sidebar ────────────────────────────────── */
 .admin-sidebar{
@@ -307,7 +299,7 @@ ul{list-style:none}
   border:1px solid rgba(139,92,246,.3);
   border-radius:6px;
   font-size:.8rem;font-weight:500;color:#c4b5fd;
-  font-family:'Fira Code',monospace;
+  font-family:var(--font-mono);
 }
 .tag-chip .tag-remove{
   width:16px;height:16px;
@@ -370,7 +362,7 @@ ul{list-style:none}
 .skill-item-chip{
   display:inline-flex;align-items:center;gap:6px;
   padding:5px 10px;border-radius:6px;
-  font-size:.8rem;font-weight:500;font-family:'Fira Code',monospace;
+  font-size:.8rem;font-weight:500;font-family:var(--font-mono);
   cursor:default;
   border:1px solid var(--a-border);
   background:rgba(255,255,255,.04);color:var(--a-muted-2);

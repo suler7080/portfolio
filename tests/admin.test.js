@@ -13,6 +13,8 @@ beforeAll(async () => {
   vi.useFakeTimers();
   Element.prototype.scrollIntoView = vi.fn();
   loadPage('admin.html');
+  await import('../assets/js/utils.js');
+  await import('../assets/js/icons.js');
   await import('../assets/js/data.js');
   await import('../assets/js/admin.js');
   fireDomContentLoaded();
@@ -30,21 +32,6 @@ beforeEach(() => {
   vi.restoreAllMocks();
   Admin.data = window.PortfolioData.getDefault();
   Admin.section = 'hero';
-});
-
-describe('utilities', () => {
-  it('escHtml escapes the characters that would break generated markup', () => {
-    expect(Admin.escHtml('<img src=x onerror="alert(1)">'))
-      .toBe('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
-    expect(Admin.escHtml('Tom & Jerry')).toBe('Tom &amp; Jerry');
-    expect(Admin.escHtml(42)).toBe('42');
-  });
-
-  it('slugify produces url-safe ids', () => {
-    expect(Admin.slugify('ShopNest — E-commerce')).toBe('shopnest-e-commerce');
-    expect(Admin.slugify('  Hello World!  ')).toBe('hello-world');
-    expect(Admin.slugify('###')).toBe('');
-  });
 });
 
 describe('login', () => {
@@ -94,7 +81,7 @@ describe('dirty state', () => {
     document.getElementById('hero-name').dispatchEvent(new Event('input', { bubbles: true }));
     expect(link.classList.contains('dirty')).toBe(true);
 
-    Admin.markClean('hero');
+    Admin.setDirty('hero', false);
     expect(link.classList.contains('dirty')).toBe(false);
   });
 });

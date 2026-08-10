@@ -3,10 +3,12 @@
    Runs after render.js has populated the DOM.
    ============================================= */
 
+const { $, $$, toggleClass } = window.PortfolioUtils;
+
 document.addEventListener('DOMContentLoaded', () => {
 
   // ── Typed text effect ────────────────────────
-  const typedEl = document.getElementById('typed');
+  const typedEl = $('typed');
   if (typedEl) {
     const data = window.PortfolioData.get();
     const phrases = (data.hero && data.hero.phrases && data.hero.phrases.length)
@@ -39,11 +41,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Nav: scroll style & active link ──────────
-  const nav      = document.getElementById('nav');
-  const navLinks = document.querySelectorAll('.nav__links a');
+  const nav      = $('nav');
+  const navLinks = $$('.nav__links a');
 
   function getSection() {
-    const sections = document.querySelectorAll('section[id]');
+    const sections = $$('section[id]');
     let current = '';
     sections.forEach(sec => {
       if (window.scrollY >= sec.offsetTop - 130) current = sec.id;
@@ -52,10 +54,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateNav() {
-    nav.classList.toggle('scrolled', window.scrollY > 60);
+    toggleClass(nav, 'scrolled', window.scrollY > 60);
     const current = getSection();
     navLinks.forEach(a => {
-      a.classList.toggle('active', a.getAttribute('href') === `#${current}`);
+      toggleClass(a, 'active', a.getAttribute('href') === `#${current}`);
     });
   }
 
@@ -63,19 +65,20 @@ document.addEventListener('DOMContentLoaded', () => {
   updateNav();
 
   // ── Mobile hamburger ──────────────────────────
-  const hamburger    = document.getElementById('hamburger');
-  const navLinksList = document.getElementById('navLinks');
+  const hamburger    = $('hamburger');
+  const navLinksList = $('navLinks');
+
+  function setMenuOpen(open) {
+    toggleClass(hamburger, 'open', open);
+    toggleClass(navLinksList, 'open', open);
+  }
 
   if (hamburger) {
     hamburger.addEventListener('click', () => {
-      hamburger.classList.toggle('open');
-      navLinksList.classList.toggle('open');
+      setMenuOpen(!hamburger.classList.contains('open'));
     });
-    navLinksList.querySelectorAll('a').forEach(a => {
-      a.addEventListener('click', () => {
-        hamburger.classList.remove('open');
-        navLinksList.classList.remove('open');
-      });
+    $$('a', navLinksList).forEach(a => {
+      a.addEventListener('click', () => setMenuOpen(false));
     });
   }
 
@@ -98,7 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
     '.skills__note', '.projects__filters',
   ];
   animSelectors.forEach(sel => {
-    document.querySelectorAll(sel).forEach((el, i) => {
+    $$(sel).forEach((el, i) => {
       el.classList.add('reveal');
       el.dataset.delay = i * 70;
       revealObs.observe(el);
@@ -109,12 +112,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.filter-btn');
     if (!btn) return;
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('filter-btn--active'));
-    btn.classList.add('filter-btn--active');
+    $$('.filter-btn').forEach(b => toggleClass(b, 'filter-btn--active', b === btn));
     const filter = btn.dataset.filter;
-    document.querySelectorAll('.project-card').forEach(card => {
+    $$('.project-card').forEach(card => {
       const tags = card.dataset.tags || '';
-      card.classList.toggle('hidden', filter !== 'all' && !tags.includes(filter));
+      toggleClass(card, 'hidden', filter !== 'all' && !tags.includes(filter));
     });
   });
 
@@ -123,22 +125,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!e.target.matches('#contactForm')) return;
     e.preventDefault();
 
-    const nameEl    = document.getElementById('cname');
-    const emailEl   = document.getElementById('cemail');
-    const messageEl = document.getElementById('cmessage');
-    let valid = true;
+    const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+    const fields = [
+      { el: $('cname'),    isValid: v => !!v },
+      { el: $('cemail'),   isValid: v => !!v && EMAIL_RE.test(v) },
+      { el: $('cmessage'), isValid: v => !!v },
+    ];
 
-    [nameEl, emailEl, messageEl].forEach(el => el && el.classList.remove('error'));
-
-    if (!nameEl?.value.trim())                                           { nameEl.classList.add('error');    valid = false; }
-    if (!emailEl?.value.trim() || !/^[^@]+@[^@]+\.[^@]+$/.test(emailEl.value)) { emailEl.classList.add('error');   valid = false; }
-    if (!messageEl?.value.trim())                                        { messageEl.classList.add('error'); valid = false; }
+    const valid = fields.reduce((ok, { el, isValid }) => {
+      if (!el) return ok;
+      const fieldOk = isValid(el.value.trim());
+      toggleClass(el, 'error', !fieldOk);
+      return ok && fieldOk;
+    }, true);
     if (!valid) return;
 
-    const btn = document.getElementById('submitBtn');
+    const btn = $('submitBtn');
     if (!btn) return;
     const orig = btn.innerHTML;
-    btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Đã gửi!`;
+    btn.innerHTML = `${window.PortfolioIcons.svgIcon('check', { size: 18 })} Đã gửi!`;
     btn.disabled = true;
     btn.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
     setTimeout(() => {
