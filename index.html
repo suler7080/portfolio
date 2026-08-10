@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="description" content="Portfolio — Full-Stack Developer · React · Node.js · PostgreSQL" />
   <meta name="keywords" content="full-stack developer, react, nodejs, portfolio, vietnam developer" />
   <meta property="og:type" content="website" />
@@ -41,6 +43,7 @@
   <footer class="footer" id="footer"></footer>
 
   <!-- Scripts: data → render → interactions -->
+  <script src="assets/js/security.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/render.js"></script>
   <script src="assets/js/main.js"></script>

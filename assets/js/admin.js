@@ -3,7 +3,17 @@
    ============================================================ */
 'use strict';
 
-const ADMIN_PASSWORD = 'admin123';
+const { escapeHtml, safeUrl, sha256Hex } = window.PortfolioSecurity;
+
+/* SHA-256 of the admin passphrase. The panel is a purely client-side
+   editor of localStorage, so this gate only prevents casual poking —
+   it is not authentication. Never put real secrets in this repo, and
+   do not deploy admin.html anywhere it protects sensitive data.
+   Rotate with: printf '%s' 'new-pass' | shasum -a 256 */
+const ADMIN_PASSWORD_SHA256 = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9';
+const DEFAULT_PASSWORD_SHA256 = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9';
+
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'];
 
 /* ── State ─────────────────────────────────────────────────── */
 let currentData    = null;   // working copy (modified but not yet saved)
@@ -22,18 +32,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* Login form */
-  document.getElementById('loginForm').addEventListener('submit', e => {
+  document.getElementById('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const pw = document.getElementById('loginPassword').value;
+    const pwField = document.getElementById('loginPassword');
     const err = document.getElementById('loginError');
-    if (pw === ADMIN_PASSWORD) {
+    let digest;
+    try {
+      digest = await sha256Hex(pwField.value);
+    } catch {
+      err.textContent = 'Cần chạy qua https:// hoặc localhost để đăng nhập.';
+      err.classList.remove('hidden');
+      return;
+    }
+    if (digest === ADMIN_PASSWORD_SHA256) {
       sessionStorage.setItem('admin_auth', 'true');
       err.classList.add('hidden');
       showAdmin();
     } else {
       err.classList.remove('hidden');
-      document.getElementById('loginPassword').value = '';
-      document.getElementById('loginPassword').focus();
+      pwField.value = '';
+      pwField.focus();
     }
   });
 
@@ -85,6 +103,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('imgFileInput').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      showToast('⚠️ Chỉ nhận ảnh PNG, JPEG, GIF, WebP hoặc AVIF', 'error');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
       document.getElementById('proj-image-url').value = ev.target.result;
@@ -112,6 +135,9 @@ function showAdmin() {
   document.getElementById('loginOverlay').classList.add('hidden');
   document.getElementById('adminShell').classList.remove('hidden');
   loadSectionForms('hero');
+  if (ADMIN_PASSWORD_SHA256 === DEFAULT_PASSWORD_SHA256) {
+    showToast('⚠️ Đang dùng passphrase mặc định — hãy đổi ADMIN_PASSWORD_SHA256', 'error');
+  }
 }
 
 function closeSidebar() {
@@ -224,8 +250,8 @@ function saveSkills() {
 
 function saveContact() {
   currentData.contact.email    = document.getElementById('contact-email').value.trim();
-  currentData.contact.github   = document.getElementById('contact-github').value.trim();
-  currentData.contact.linkedin = document.getElementById('contact-linkedin').value.trim();
+  currentData.contact.github   = safeUrl(document.getElementById('contact-github').value);
+  currentData.contact.linkedin = safeUrl(document.getElementById('contact-linkedin').value);
 }
 
 /* ── Dirty indicator ────────────────────────────────────────── */
@@ -255,11 +281,11 @@ function renderStatsEditor(stats) {
     <div class="form-row" style="margin-bottom:12px">
       <div class="form-group" style="margin-bottom:0">
         <label>Số liệu ${i+1} — Giá trị</label>
-        <input type="text" class="stat-num" data-idx="${i}" value="${s.num || ''}" placeholder="4+" />
+        <input type="text" class="stat-num" data-idx="${i}" value="${escHtml(s.num || '')}" placeholder="4+" />
       </div>
       <div class="form-group" style="margin-bottom:0">
         <label>Nhãn</label>
-        <input type="text" class="stat-label" data-idx="${i}" value="${s.label || ''}" placeholder="Dự án thực tế" />
+        <input type="text" class="stat-label" data-idx="${i}" value="${escHtml(s.label || '')}" placeholder="Dự án thực tế" />
       </div>
     </div>
   `).join('');
@@ -293,7 +319,7 @@ function buildSkillGroupEl(group, gi) {
     <div class="skill-group-header">
       <input class="skill-group-title-input" type="text" value="${escHtml(group.title)}" placeholder="Tên nhóm" title="Tên nhóm skill"/>
       <select class="icon-select skill-group-icon">
-        ${ICON_OPTIONS.map(o => `<option value="${o}" ${o===group.iconType?'selected':''}>${o}</option>`).join('')}
+        ${ICON_OPTIONS.map(o => `<option value="${escHtml(o)}" ${o===group.iconType?'selected':''}>${escHtml(o)}</option>`).join('')}
       </select>
       <svg class="skill-group-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
@@ -358,7 +384,7 @@ function buildSkillChipHtml(item, gi, ii) {
   return `
     <span class="skill-item-chip ${item.primary ? 'is-primary' : ''}" data-chip-idx="${ii}">
       ${escHtml(item.name)}
-      <button type="button" class="btn-primary-toggle" title="${item.primary ? 'Bỏ primary' : 'Đặt primary'}">
+      <button type="button" class="btn-primary-toggle" title="${escHtml(item.primary ? 'Bỏ primary' : 'Đặt primary')}">
         ${item.primary ? '★' : '☆'}
       </button>
       <button type="button" class="tag-remove" title="Xoá">×</button>
@@ -403,23 +429,26 @@ function getSkillGroupsFromDOM() {
 function renderProjectsAdminList(projects) {
   const list = document.getElementById('projectsAdminList');
   list.innerHTML = projects.map((p, i) => `
-    <div class="project-admin-card" data-pid="${p.id}">
+    <div class="project-admin-card" data-pid="${escHtml(p.id)}">
       <span class="drag-handle" title="Kéo để sắp xếp">⠿</span>
       <img class="project-admin-thumb"
-           src="${p.image || ''}"
+           src="${escHtml(safeUrl(p.image, { allowDataImage: true }))}"
            alt="${escHtml(p.title)}"
-           onerror="this.style.background='#1a1a2e'"
       />
       <div class="project-admin-info">
         <h4>${escHtml(p.title)}</h4>
-        <p>${(p.stack || []).slice(0,4).join(' · ')}${p.stack?.length > 4 ? ' …' : ''}</p>
+        <p>${escHtml((p.stack || []).slice(0,4).join(' · '))}${p.stack?.length > 4 ? ' …' : ''}</p>
       </div>
       <div class="project-admin-actions">
-        <button class="btn-edit-project" data-pid="${p.id}">✏️ Sửa</button>
-        <button class="btn-delete-project" data-pid="${p.id}">🗑️</button>
+        <button class="btn-edit-project" data-pid="${escHtml(p.id)}">✏️ Sửa</button>
+        <button class="btn-delete-project" data-pid="${escHtml(p.id)}">🗑️</button>
       </div>
     </div>
   `).join('');
+
+  list.querySelectorAll('.project-admin-thumb').forEach(img => {
+    img.addEventListener('error', () => { img.style.background = '#1a1a2e'; });
+  });
 
   list.querySelectorAll('.btn-edit-project').forEach(btn => {
     btn.addEventListener('click', () => openModal(btn.dataset.pid));
@@ -522,12 +551,12 @@ function saveProjectFromModal() {
     title,
     desc:        document.getElementById('proj-desc').value.trim(),
     filterTags:  tagParts.join(' '),
-    image:       document.getElementById('proj-image-url').value.trim(),
+    image:       safeUrl(document.getElementById('proj-image-url').value, { allowDataImage: true }),
     stack:       tagInputs.stack.get(),
     badges,
     caseStudy,
-    github:      document.getElementById('proj-github').value.trim(),
-    demo:        document.getElementById('proj-demo').value.trim(),
+    github:      safeUrl(document.getElementById('proj-github').value),
+    demo:        safeUrl(document.getElementById('proj-demo').value),
   };
 
   if (editingProjectId) {
@@ -555,7 +584,7 @@ function updateImagePreview(src) {
     return;
   }
   const img = document.createElement('img');
-  img.src = src;
+  img.src = safeUrl(src, { allowDataImage: true });
   img.alt = 'Preview';
   img.onerror = () => {
     wrap.innerHTML = `<div class="img-preview-placeholder" style="color:#ef4444"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><span>Không tải được ảnh</span></div>`;
@@ -618,9 +647,7 @@ function showToast(msg, type = 'success') {
 }
 
 /* ── Utilities ──────────────────────────────────────────────── */
-function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+const escHtml = escapeHtml;
 
 function slugify(str) {
   return str.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');

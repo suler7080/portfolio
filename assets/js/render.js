@@ -18,6 +18,8 @@ const ICONS = {
 };
 
 /* ─── Helpers ────────────────────────────────────────────── */
+const { escapeHtml, sanitizeInlineHtml, safeUrl } = window.PortfolioSecurity;
+
 function initials(name) {
   const parts = name.trim().split(/\s+/);
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -38,20 +40,20 @@ function renderHero(hero) {
     <div class="hero__blob hero__blob--1"></div>
     <div class="hero__blob hero__blob--2"></div>
     <div class="hero__content">
-      <p class="hero__greeting">${hero.greeting}</p>
-      <h1 class="hero__name">${hero.name}</h1>
+      <p class="hero__greeting">${escapeHtml(hero.greeting)}</p>
+      <h1 class="hero__name">${escapeHtml(hero.name)}</h1>
       <p class="hero__role">
         <span class="typed-wrapper">
           <span class="typed" id="typed"></span><span class="cursor">|</span>
         </span>
       </p>
-      <p class="hero__tagline">${hero.tagline}</p>
+      <p class="hero__tagline">${sanitizeInlineHtml(hero.tagline)}</p>
       <div class="hero__cta">
         <a href="#projects" class="btn btn--primary">Xem Projects</a>
         <a href="#contact" class="btn btn--ghost">Liên hệ</a>
       </div>
       <div class="hero__chips">
-        ${hero.chips.map(c => `<span class="chip">${c}</span>`).join('')}
+        ${hero.chips.map(c => `<span class="chip">${escapeHtml(c)}</span>`).join('')}
       </div>
     </div>
     <div class="hero__scroll">
@@ -68,21 +70,21 @@ function renderAbout(about, heroName) {
       <div class="about__grid">
         <div class="about__avatar-wrap">
           <div class="about__avatar">
-            <div class="about__avatar-inner"><span>${ini}</span></div>
+            <div class="about__avatar-inner"><span>${escapeHtml(ini)}</span></div>
             <div class="about__avatar-ring"></div>
           </div>
           <div class="about__status">
             <span class="status-dot"></span>
-            <span>${about.status}</span>
+            <span>${escapeHtml(about.status)}</span>
           </div>
         </div>
         <div class="about__text">
-          ${about.bio.map(p => `<p>${p}</p>`).join('')}
+          ${about.bio.map(p => `<p>${sanitizeInlineHtml(p)}</p>`).join('')}
           <div class="about__facts">
             ${about.stats.map(s => `
               <div class="fact">
-                <span class="fact__num">${s.num}</span>
-                <span class="fact__label">${s.label}</span>
+                <span class="fact__num">${escapeHtml(s.num)}</span>
+                <span class="fact__label">${escapeHtml(s.label)}</span>
               </div>`).join('')}
           </div>
         </div>
@@ -100,11 +102,11 @@ function renderSkills(skills) {
           <div class="skill-group">
             <h3 class="skill-group__title">
               ${ICONS[g.iconType] || ICONS.code}
-              ${g.title}
+              ${escapeHtml(g.title)}
             </h3>
             <div class="skill-tags">
               ${g.items.map(it => `
-                <span class="skill-tag${it.primary ? ' skill-tag--primary' : ''}">${it.name}</span>
+                <span class="skill-tag${it.primary ? ' skill-tag--primary' : ''}">${escapeHtml(it.name)}</span>
               `).join('')}
             </div>
           </div>`).join('')}
@@ -129,33 +131,33 @@ function renderProjects(projects) {
       </div>
       <div class="projects__grid" id="projectsGrid">
         ${projects.map(p => `
-          <article class="project-card" data-tags="${p.filterTags}" id="project-${p.id}">
+          <article class="project-card" data-tags="${escapeHtml(p.filterTags)}" id="project-${escapeHtml(p.id)}">
             <div class="project-card__img-wrap">
-              <img src="${p.image}" alt="${p.title}" loading="lazy" />
+              <img src="${escapeHtml(safeUrl(p.image, { allowDataImage: true }))}" alt="${escapeHtml(p.title)}" loading="lazy" />
               <div class="project-card__overlay">
                 <div class="project-card__links">
-                  <a href="${p.github}" target="_blank" rel="noopener" class="icon-btn" aria-label="GitHub">${ICONS.github}</a>
-                  <a href="${p.demo}"   target="_blank" rel="noopener" class="icon-btn" aria-label="Live Demo">${ICONS.external}</a>
+                  <a href="${escapeHtml(safeUrl(p.github))}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="GitHub">${ICONS.github}</a>
+                  <a href="${escapeHtml(safeUrl(p.demo))}"   target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="Live Demo">${ICONS.external}</a>
                 </div>
               </div>
             </div>
             <div class="project-card__body">
               <div class="project-card__meta">
-                ${p.badges.map(b => `<span class="project-badge ${badgeClass(b.type)}">${b.text}</span>`).join('')}
+                ${p.badges.map(b => `<span class="project-badge ${badgeClass(b.type)}">${escapeHtml(b.text)}</span>`).join('')}
               </div>
-              <h3 class="project-card__title">${p.title}</h3>
-              <p class="project-card__desc">${p.desc}</p>
+              <h3 class="project-card__title">${escapeHtml(p.title)}</h3>
+              <p class="project-card__desc">${escapeHtml(p.desc)}</p>
               ${p.caseStudy ? `
                 <details class="case-study">
                   <summary>📋 Case Study</summary>
                   <div class="case-study__content">
-                    <div class="case-step"><strong>🎯 Vấn đề:</strong> ${p.caseStudy.problem}</div>
-                    <div class="case-step"><strong>💡 Giải pháp:</strong> ${p.caseStudy.solution}</div>
-                    <div class="case-step"><strong>📈 Kết quả:</strong> ${p.caseStudy.result}</div>
+                    <div class="case-step"><strong>🎯 Vấn đề:</strong> ${escapeHtml(p.caseStudy.problem)}</div>
+                    <div class="case-step"><strong>💡 Giải pháp:</strong> ${escapeHtml(p.caseStudy.solution)}</div>
+                    <div class="case-step"><strong>📈 Kết quả:</strong> ${escapeHtml(p.caseStudy.result)}</div>
                   </div>
                 </details>` : ''}
               <div class="project-card__stack">
-                ${p.stack.map(s => `<code>${s}</code>`).join('')}
+                ${p.stack.map(s => `<code>${escapeHtml(s)}</code>`).join('')}
               </div>
             </div>
           </article>`).join('')}
@@ -164,33 +166,36 @@ function renderProjects(projects) {
 }
 
 function renderContact(contact) {
-  const ghUser  = stripProtocol(contact.github);
-  const liPath  = stripProtocol(contact.linkedin);
+  const email     = safeUrl(`mailto:${String(contact.email ?? '').trim()}`) ? String(contact.email).trim() : '';
+  const githubUrl = safeUrl(contact.github);
+  const linkedIn  = safeUrl(contact.linkedin);
+  const ghUser    = stripProtocol(githubUrl);
+  const liPath    = stripProtocol(linkedIn);
   document.getElementById('contact').innerHTML = `
     <div class="container">
       <h2 class="section__title">Get In <span class="accent">Touch</span></h2>
       <p class="section__sub">Tôi đang tìm cơ hội thực tập / fresher. Hãy liên hệ — tôi trả lời trong 24h!</p>
       <div class="contact__grid">
         <div class="contact__links">
-          <a href="mailto:${contact.email}" class="contact-card" id="contact-email">
+          <a href="mailto:${escapeHtml(email)}" class="contact-card" id="contact-email">
             <div class="contact-card__icon">${ICONS.mail}</div>
             <div>
               <p class="contact-card__label">Email</p>
-              <p class="contact-card__value">${contact.email}</p>
+              <p class="contact-card__value">${escapeHtml(email)}</p>
             </div>
           </a>
-          <a href="${contact.github}" target="_blank" rel="noopener" class="contact-card" id="contact-github">
+          <a href="${escapeHtml(githubUrl)}" target="_blank" rel="noopener noreferrer" class="contact-card" id="contact-github">
             <div class="contact-card__icon">${ICONS.github}</div>
             <div>
               <p class="contact-card__label">GitHub</p>
-              <p class="contact-card__value">${ghUser}</p>
+              <p class="contact-card__value">${escapeHtml(ghUser)}</p>
             </div>
           </a>
-          <a href="${contact.linkedin}" target="_blank" rel="noopener" class="contact-card" id="contact-linkedin">
+          <a href="${escapeHtml(linkedIn)}" target="_blank" rel="noopener noreferrer" class="contact-card" id="contact-linkedin">
             <div class="contact-card__icon">${ICONS.linkedin}</div>
             <div>
               <p class="contact-card__label">LinkedIn</p>
-              <p class="contact-card__value">${liPath}</p>
+              <p class="contact-card__value">${escapeHtml(liPath)}</p>
             </div>
           </a>
           <a href="assets/cv-nguyen-minh-khoa.pdf" download class="contact-card contact-card--highlight" id="contact-cv">
@@ -217,7 +222,7 @@ function renderContact(contact) {
           <button type="submit" class="btn btn--primary btn--full" id="submitBtn">
             ${ICONS.send} Gửi tin nhắn
           </button>
-          <p class="form-note">* Form demo — email thực tế: ${contact.email}</p>
+          <p class="form-note">* Form demo — email thực tế: ${escapeHtml(email)}</p>
         </form>
       </div>
     </div>`;
@@ -226,7 +231,7 @@ function renderContact(contact) {
 function renderFooter(name) {
   document.getElementById('footer').innerHTML = `
     <div class="container">
-      <p class="footer__copy">Designed &amp; built by <strong>${name}</strong> · ${new Date().getFullYear()}</p>
+      <p class="footer__copy">Designed &amp; built by <strong>${escapeHtml(name)}</strong> · ${new Date().getFullYear()}</p>
       <p class="footer__stack">Built with <span class="accent">HTML · CSS · Vanilla JS</span> — No framework overhead.</p>
     </div>`;
 }
