@@ -90,10 +90,6 @@ function persist(actionLabel) {
 document.addEventListener('DOMContentLoaded', () => {
   currentData = window.PortfolioData.get();
 
-  if (sessionGet('admin_auth') === 'true') {
-    initStep('admin shell', showAdmin);
-  }
-
   /* Login form */
   initStep('login form', () => {
     el('loginForm').addEventListener('submit', e => {
@@ -245,6 +241,11 @@ document.addEventListener('DOMContentLoaded', () => {
     tagInputs.chips   = createTagInput('hero-chips-list',   'hero-chips-input');
     tagInputs.stack   = createTagInput('proj-stack-list',   'proj-stack-input');
   });
+
+  /* Restore an existing session — after the tag inputs the forms depend on exist */
+  if (sessionGet('admin_auth') === 'true') {
+    initStep('admin shell', showAdmin);
+  }
 });
 
 /* ── Auth helpers ───────────────────────────────────────────── */
@@ -853,3 +854,20 @@ function escHtml(str) {
 function slugify(str) {
   return str.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 }
+
+/* ── Exposed for tests ──────────────────────────────────────── */
+window.AdminApp = {
+  escHtml, slugify, showToast, createTagInput,
+  switchSection, loadSectionForms, saveSection,
+  markDirty, markClean,
+  renderStatsEditor, getStatsFromEditor,
+  renderSkillGroups, renderSingleGroupItems, addSkillItem, addSkillGroup, getSkillGroupsFromDOM,
+  renderProjectsAdminList, deleteProject,
+  openModal, closeModal, saveProjectFromModal, updateImagePreview,
+  tagInputs,
+  get data()          { return currentData; },
+  set data(v)         { currentData = v; },
+  get section()       { return currentSection; },
+  set section(v)      { currentSection = v; },
+  get editingId()     { return editingProjectId; },
+};
