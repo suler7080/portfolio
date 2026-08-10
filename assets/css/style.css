@@ -5,15 +5,15 @@
   --clr-bg:         #0a0a0f;
   --clr-bg-2:       #111118;
   --clr-bg-card:    #13131c;
-  --clr-border:     rgba(255,255,255,0.07);
+  --clr-border:     var(--brand-hairline);
   --clr-border-h:   rgba(139,92,246,0.4);
 
-  --clr-accent:     #8b5cf6;
-  --clr-accent-2:   #06b6d4;
-  --clr-accent-grd: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
+  --clr-accent:     var(--brand-accent);
+  --clr-accent-2:   var(--brand-accent-2);
+  --clr-accent-grd: var(--brand-gradient);
 
-  --clr-text:       #e2e8f0;
-  --clr-muted:      #64748b;
+  --clr-text:       var(--brand-text);
+  --clr-muted:      var(--brand-muted);
   --clr-white:      #ffffff;
 
   --radius-sm: 8px;
@@ -23,32 +23,25 @@
   --shadow-card: 0 4px 24px rgba(0,0,0,0.4);
   --shadow-glow: 0 0 40px rgba(139,92,246,0.15);
 
-  --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: 0.25s var(--brand-ease);
 
   --max-width: 1200px;
   --section-pad: 96px 0;
 }
 
 /* =============================================
-   RESET & BASE
+   BASE (shared reset lives in base.css)
    ============================================= */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html { scroll-behavior: smooth; font-size: 16px; }
+html { scroll-behavior: smooth; }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: var(--clr-bg);
   color: var(--clr-text);
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-
-img { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-button { font-family: inherit; cursor: pointer; border: none; background: none; }
-ul { list-style: none; }
 
 .accent { color: var(--clr-accent); }
 
@@ -335,7 +328,7 @@ ul { list-style: none; }
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--clr-muted);
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   background: rgba(255,255,255,0.03);
   backdrop-filter: blur(4px);
 }
@@ -530,7 +523,7 @@ ul { list-style: none; }
   border-radius: 6px;
   font-size: 0.82rem;
   font-weight: 500;
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   background: rgba(255,255,255,0.04);
   border: 1px solid var(--clr-border);
   color: var(--clr-muted);
@@ -618,7 +611,6 @@ ul { list-style: none; }
   box-shadow: var(--shadow-card), var(--shadow-glow);
 }
 
-.project-card.hidden { display: none; }
 
 .project-card__img-wrap {
   position: relative;
@@ -763,7 +755,7 @@ ul { list-style: none; }
 }
 
 .project-card__stack code {
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   padding: 3px 8px;
   background: rgba(139,92,246,0.1);

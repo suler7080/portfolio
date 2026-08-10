@@ -1,21 +1,8 @@
 /* ============================================================
    render.js — Renders public portfolio view from PortfolioData
    ============================================================ */
-
-/* ─── SVG icon library ───────────────────────────────────── */
-const ICONS = {
-  code:     `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
-  server:   `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
-  database: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`,
-  box:      `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>`,
-  github:   `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>`,
-  external: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
-  mail:     `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`,
-  linkedin: `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/></svg>`,
-  file:     `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  send:     `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
-  info:     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-};
+const { setHtml, stripProtocol } = window.PortfolioUtils;
+const { svgIcon } = window.PortfolioIcons;
 
 /* ─── Helpers ────────────────────────────────────────────── */
 function initials(name) {
@@ -27,13 +14,9 @@ function badgeClass(type) {
   return { team: 'project-badge--team', solo: 'project-badge--solo', ai: 'project-badge--ai' }[type] || '';
 }
 
-function stripProtocol(url) {
-  return url.replace(/^https?:\/\//, '');
-}
-
 /* ─── Section renderers ──────────────────────────────────── */
 function renderHero(hero) {
-  document.getElementById('hero').innerHTML = `
+  setHtml('hero', `
     <div class="hero__bg-grid"></div>
     <div class="hero__blob hero__blob--1"></div>
     <div class="hero__blob hero__blob--2"></div>
@@ -57,12 +40,12 @@ function renderHero(hero) {
     <div class="hero__scroll">
       <span>Scroll</span>
       <div class="hero__scroll-line"></div>
-    </div>`;
+    </div>`);
 }
 
 function renderAbout(about, heroName) {
   const ini = initials(heroName);
-  document.getElementById('about').innerHTML = `
+  setHtml('about', `
     <div class="container">
       <h2 class="section__title">About <span class="accent">Me</span></h2>
       <div class="about__grid">
@@ -87,11 +70,11 @@ function renderAbout(about, heroName) {
           </div>
         </div>
       </div>
-    </div>`;
+    </div>`);
 }
 
 function renderSkills(skills) {
-  document.getElementById('skills').innerHTML = `
+  setHtml('skills', `
     <div class="container">
       <h2 class="section__title">Tech <span class="accent">Stack</span></h2>
       <p class="section__sub">Những công nghệ tôi thực sự đã dùng trong dự án — không liệt kê cho đủ số.</p>
@@ -99,7 +82,7 @@ function renderSkills(skills) {
         ${skills.map(g => `
           <div class="skill-group">
             <h3 class="skill-group__title">
-              ${ICONS[g.iconType] || ICONS.code}
+              ${svgIcon(g.iconType, { size: 18 })}
               ${g.title}
             </h3>
             <div class="skill-tags">
@@ -110,14 +93,14 @@ function renderSkills(skills) {
           </div>`).join('')}
       </div>
       <div class="skills__note">
-        ${ICONS.info}
+        ${svgIcon('info', { size: 16 })}
         <span>Tag <strong>đậm</strong> = dùng hàng ngày. Tag thường = đã dùng trong ít nhất 1 dự án hoàn chỉnh.</span>
       </div>
-    </div>`;
+    </div>`);
 }
 
 function renderProjects(projects) {
-  document.getElementById('projects').innerHTML = `
+  setHtml('projects', `
     <div class="container">
       <h2 class="section__title">Featured <span class="accent">Projects</span></h2>
       <p class="section__sub">Mỗi dự án đều giải quyết bài toán thực tế, không phải clone tutorial.</p>
@@ -134,8 +117,8 @@ function renderProjects(projects) {
               <img src="${p.image}" alt="${p.title}" loading="lazy" />
               <div class="project-card__overlay">
                 <div class="project-card__links">
-                  <a href="${p.github}" target="_blank" rel="noopener" class="icon-btn" aria-label="GitHub">${ICONS.github}</a>
-                  <a href="${p.demo}"   target="_blank" rel="noopener" class="icon-btn" aria-label="Live Demo">${ICONS.external}</a>
+                  <a href="${p.github}" target="_blank" rel="noopener" class="icon-btn" aria-label="GitHub">${svgIcon('github', { size: 20 })}</a>
+                  <a href="${p.demo}"   target="_blank" rel="noopener" class="icon-btn" aria-label="Live Demo">${svgIcon('external', { size: 20 })}</a>
                 </div>
               </div>
             </div>
@@ -160,46 +143,36 @@ function renderProjects(projects) {
             </div>
           </article>`).join('')}
       </div>
-    </div>`;
+    </div>`);
+}
+
+function contactCard({ href, id, icon, label, value, extraClass = '', attrs = '' }) {
+  return `
+    <a href="${href}" ${attrs} class="contact-card${extraClass}" id="${id}">
+      <div class="contact-card__icon">${svgIcon(icon, { size: 24 })}</div>
+      <div>
+        <p class="contact-card__label">${label}</p>
+        <p class="contact-card__value">${value}</p>
+      </div>
+    </a>`;
 }
 
 function renderContact(contact) {
-  const ghUser  = stripProtocol(contact.github);
-  const liPath  = stripProtocol(contact.linkedin);
-  document.getElementById('contact').innerHTML = `
+  const externalAttrs = 'target="_blank" rel="noopener"';
+  const cards = [
+    { href: `mailto:${contact.email}`, id: 'contact-email', icon: 'mail', label: 'Email', value: contact.email },
+    { href: contact.github,   id: 'contact-github',   icon: 'github',   label: 'GitHub',   value: stripProtocol(contact.github),   attrs: externalAttrs },
+    { href: contact.linkedin, id: 'contact-linkedin', icon: 'linkedin', label: 'LinkedIn', value: stripProtocol(contact.linkedin), attrs: externalAttrs },
+    { href: 'assets/cv-nguyen-minh-khoa.pdf', id: 'contact-cv', icon: 'file', label: 'Resume / CV', value: 'Tải xuống PDF', attrs: 'download', extraClass: ' contact-card--highlight' },
+  ];
+
+  setHtml('contact', `
     <div class="container">
       <h2 class="section__title">Get In <span class="accent">Touch</span></h2>
       <p class="section__sub">Tôi đang tìm cơ hội thực tập / fresher. Hãy liên hệ — tôi trả lời trong 24h!</p>
       <div class="contact__grid">
         <div class="contact__links">
-          <a href="mailto:${contact.email}" class="contact-card" id="contact-email">
-            <div class="contact-card__icon">${ICONS.mail}</div>
-            <div>
-              <p class="contact-card__label">Email</p>
-              <p class="contact-card__value">${contact.email}</p>
-            </div>
-          </a>
-          <a href="${contact.github}" target="_blank" rel="noopener" class="contact-card" id="contact-github">
-            <div class="contact-card__icon">${ICONS.github}</div>
-            <div>
-              <p class="contact-card__label">GitHub</p>
-              <p class="contact-card__value">${ghUser}</p>
-            </div>
-          </a>
-          <a href="${contact.linkedin}" target="_blank" rel="noopener" class="contact-card" id="contact-linkedin">
-            <div class="contact-card__icon">${ICONS.linkedin}</div>
-            <div>
-              <p class="contact-card__label">LinkedIn</p>
-              <p class="contact-card__value">${liPath}</p>
-            </div>
-          </a>
-          <a href="assets/cv-nguyen-minh-khoa.pdf" download class="contact-card contact-card--highlight" id="contact-cv">
-            <div class="contact-card__icon">${ICONS.file}</div>
-            <div>
-              <p class="contact-card__label">Resume / CV</p>
-              <p class="contact-card__value">Tải xuống PDF</p>
-            </div>
-          </a>
+          ${cards.map(contactCard).join('')}
         </div>
         <form class="contact__form" id="contactForm" novalidate>
           <div class="form-group">
@@ -215,20 +188,20 @@ function renderContact(contact) {
             <textarea id="cmessage" name="message" rows="4" placeholder="Bạn đang tìm kiếm một developer cho dự án..." required></textarea>
           </div>
           <button type="submit" class="btn btn--primary btn--full" id="submitBtn">
-            ${ICONS.send} Gửi tin nhắn
+            ${svgIcon('send', { size: 18 })} Gửi tin nhắn
           </button>
           <p class="form-note">* Form demo — email thực tế: ${contact.email}</p>
         </form>
       </div>
-    </div>`;
+    </div>`);
 }
 
 function renderFooter(name) {
-  document.getElementById('footer').innerHTML = `
+  setHtml('footer', `
     <div class="container">
       <p class="footer__copy">Designed &amp; built by <strong>${name}</strong> · ${new Date().getFullYear()}</p>
       <p class="footer__stack">Built with <span class="accent">HTML · CSS · Vanilla JS</span> — No framework overhead.</p>
-    </div>`;
+    </div>`);
 }
 
 /* ─── Entry point ────────────────────────────────────────── */

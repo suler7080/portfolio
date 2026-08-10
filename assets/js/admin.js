@@ -3,6 +3,13 @@
    ============================================================ */
 'use strict';
 
+const {
+  $, $$, setHtml,
+  getValue, setValue, isChecked, setChecked, toggleClass,
+  escapeHtml, slugify,
+} = window.PortfolioUtils;
+const { svgIcon } = window.PortfolioIcons;
+
 const ADMIN_PASSWORD = 'admin123';
 
 /* ── State ─────────────────────────────────────────────────── */
@@ -13,6 +20,32 @@ let editingProjectId = null; // null = add new
 /* Tag-input instances */
 const tagInputs = {};
 
+/* ── Small DOM helpers ─────────────────────────────────────── */
+function onClick(id, handler) {
+  const el = $(id);
+  if (el) el.addEventListener('click', handler);
+}
+
+/* Reads/writes a { key: elementId } map to/from a plain object. */
+function fillFields(fieldMap, obj) {
+  Object.entries(fieldMap).forEach(([key, id]) => setValue(id, obj[key] || ''));
+}
+
+function collectFields(fieldMap, target) {
+  Object.entries(fieldMap).forEach(([key, id]) => { target[key] = getValue(id); });
+  return target;
+}
+
+/* Markup for a removable chip (tag input + skill items). */
+function chipHtml({ className = '', label, dataAttrs = '', extraButtons = '', removeAttrs = '' }) {
+  return `
+    <span class="${className}" ${dataAttrs}>
+      ${escapeHtml(label)}
+      ${extraButtons}
+      <button type="button" class="tag-remove" ${removeAttrs}>×</button>
+    </span>`;
+}
+
 /* ── Bootstrap ─────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
   currentData = window.PortfolioData.get();
@@ -22,29 +55,27 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* Login form */
-  document.getElementById('loginForm').addEventListener('submit', e => {
+  $('loginForm').addEventListener('submit', e => {
     e.preventDefault();
-    const pw = document.getElementById('loginPassword').value;
-    const err = document.getElementById('loginError');
-    if (pw === ADMIN_PASSWORD) {
+    const ok = getValue('loginPassword', { trim: false }) === ADMIN_PASSWORD;
+    toggleClass('loginError', 'hidden', ok);
+    if (ok) {
       sessionStorage.setItem('admin_auth', 'true');
-      err.classList.add('hidden');
       showAdmin();
     } else {
-      err.classList.remove('hidden');
-      document.getElementById('loginPassword').value = '';
-      document.getElementById('loginPassword').focus();
+      setValue('loginPassword', '');
+      $('loginPassword').focus();
     }
   });
 
   /* Logout */
-  document.getElementById('logoutBtn').addEventListener('click', () => {
+  onClick('logoutBtn', () => {
     sessionStorage.removeItem('admin_auth');
     location.reload();
   });
 
   /* Sidebar nav */
-  document.querySelectorAll('.sidebar-link').forEach(btn => {
+  $$('.sidebar-link').forEach(btn => {
     btn.addEventListener('click', () => {
       switchSection(btn.dataset.section);
       closeSidebar();
@@ -52,54 +83,50 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* Mobile sidebar toggle */
-  document.getElementById('sidebarToggle').addEventListener('click', () => {
-    document.getElementById('adminSidebar').classList.toggle('open');
-  });
+  onClick('sidebarToggle', () => toggleClass('adminSidebar', 'open'));
 
   /* Top bar buttons */
-  document.getElementById('btnSaveSection').addEventListener('click', () => saveSection(currentSection));
-  document.getElementById('btnResetSection').addEventListener('click', () => {
+  onClick('btnSaveSection', () => saveSection(currentSection));
+  onClick('btnResetSection', () => {
     if (!confirm('Reset section này về mặc định? Thay đổi của bạn sẽ mất.')) return;
     const defaults = window.PortfolioData.getDefault();
     currentData[currentSection] = defaults[currentSection];
     loadSectionForms(currentSection);
-    markClean(currentSection);
+    setDirty(currentSection, false);
     showToast('Đã reset về mặc định', 'success');
   });
 
   /* Project modal */
-  document.getElementById('modalClose').addEventListener('click', closeModal);
-  document.getElementById('modalCancel').addEventListener('click', closeModal);
-  document.getElementById('btnSaveProject').addEventListener('click', saveProjectFromModal);
-  document.getElementById('btnAddProject').addEventListener('click', () => openModal(null));
+  onClick('modalClose', closeModal);
+  onClick('modalCancel', closeModal);
+  onClick('btnSaveProject', saveProjectFromModal);
+  onClick('btnAddProject', () => openModal(null));
 
   /* Image URL preview */
-  document.getElementById('proj-image-url').addEventListener('input', e => {
+  $('proj-image-url').addEventListener('input', e => {
     updateImagePreview(e.target.value);
   });
 
   /* Image file upload */
-  document.getElementById('btnUploadImg').addEventListener('click', () => {
-    document.getElementById('imgFileInput').click();
-  });
-  document.getElementById('imgFileInput').addEventListener('change', e => {
+  onClick('btnUploadImg', () => $('imgFileInput').click());
+  $('imgFileInput').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      document.getElementById('proj-image-url').value = ev.target.result;
+      setValue('proj-image-url', ev.target.result);
       updateImagePreview(ev.target.result);
     };
     reader.readAsDataURL(file);
   });
 
   /* Close modal on overlay click */
-  document.getElementById('projectModal').addEventListener('click', e => {
-    if (e.target === document.getElementById('projectModal')) closeModal();
+  $('projectModal').addEventListener('click', e => {
+    if (e.target === $('projectModal')) closeModal();
   });
 
   /* Add skill group */
-  document.getElementById('btnAddSkillGroup').addEventListener('click', addSkillGroup);
+  onClick('btnAddSkillGroup', addSkillGroup);
 
   /* Init tag inputs (hero) */
   tagInputs.phrases = createTagInput('hero-phrases-list', 'hero-phrases-input');
@@ -109,165 +136,130 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ── Auth helpers ───────────────────────────────────────────── */
 function showAdmin() {
-  document.getElementById('loginOverlay').classList.add('hidden');
-  document.getElementById('adminShell').classList.remove('hidden');
+  toggleClass('loginOverlay', 'hidden', true);
+  toggleClass('adminShell', 'hidden', false);
   loadSectionForms('hero');
 }
 
 function closeSidebar() {
-  document.getElementById('adminSidebar').classList.remove('open');
+  toggleClass('adminSidebar', 'open', false);
 }
 
-/* ── Section navigation ─────────────────────────────────────── */
-const SECTION_META = {
-  hero:     { title: 'Hero Section',     sub: 'Phần đầu trang — tên, tagline, typed phrases' },
-  about:    { title: 'About Section',    sub: 'Giới thiệu bản thân, số liệu nổi bật' },
-  skills:   { title: 'Skills Section',   sub: 'Nhóm kỹ năng và công nghệ' },
-  projects: { title: 'Projects Section', sub: 'Danh sách dự án — thêm, sửa, xoá, sắp xếp' },
-  contact:  { title: 'Contact Section',  sub: 'Thông tin liên hệ' },
+/* ── Sections ───────────────────────────────────────────────
+   One declarative table drives the top bar copy, the form
+   loaders and the savers for every section.
+   ─────────────────────────────────────────────────────────── */
+const HERO_FIELDS    = { name: 'hero-name', greeting: 'hero-greeting', tagline: 'hero-tagline' };
+const CONTACT_FIELDS = { email: 'contact-email', github: 'contact-github', linkedin: 'contact-linkedin' };
+const BIO_FIELD_IDS  = ['about-bio-0', 'about-bio-1', 'about-bio-2'];
+
+const SECTIONS = {
+  hero: {
+    title: 'Hero Section',
+    sub: 'Phần đầu trang — tên, tagline, typed phrases',
+    load() {
+      fillFields(HERO_FIELDS, currentData.hero);
+      tagInputs.phrases.set(currentData.hero.phrases || []);
+      tagInputs.chips.set(currentData.hero.chips || []);
+    },
+    save() {
+      collectFields(HERO_FIELDS, currentData.hero);
+      currentData.hero.phrases = tagInputs.phrases.get();
+      currentData.hero.chips   = tagInputs.chips.get();
+    },
+  },
+  about: {
+    title: 'About Section',
+    sub: 'Giới thiệu bản thân, số liệu nổi bật',
+    load() {
+      setValue('about-status', currentData.about.status || '');
+      (currentData.about.bio || []).forEach((text, i) => setValue(BIO_FIELD_IDS[i], text));
+      renderStatsEditor(currentData.about.stats || []);
+    },
+    save() {
+      currentData.about.status = getValue('about-status');
+      currentData.about.bio    = BIO_FIELD_IDS.map(id => getValue(id)).filter(Boolean);
+      currentData.about.stats  = getStatsFromEditor();
+    },
+  },
+  skills: {
+    title: 'Skills Section',
+    sub: 'Nhóm kỹ năng và công nghệ',
+    load() { renderSkillGroups(currentData.skills || []); },
+    save() { currentData.skills = getSkillGroupsFromDOM(); },
+  },
+  projects: {
+    title: 'Projects Section',
+    sub: 'Danh sách dự án — thêm, sửa, xoá, sắp xếp',
+    load() { renderProjectsAdminList(currentData.projects || []); },
+    /* Projects are persisted from the modal, not from the top bar. */
+    save: null,
+  },
+  contact: {
+    title: 'Contact Section',
+    sub: 'Thông tin liên hệ',
+    load() { fillFields(CONTACT_FIELDS, currentData.contact); },
+    save() { collectFields(CONTACT_FIELDS, currentData.contact); },
+  },
 };
 
 function switchSection(name) {
-  document.querySelectorAll('.sidebar-link').forEach(b => b.classList.toggle('active', b.dataset.section === name));
-  document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById(`panel-${name}`).classList.add('active');
+  $$('.sidebar-link').forEach(b => toggleClass(b, 'active', b.dataset.section === name));
+  $$('.admin-panel').forEach(p => toggleClass(p, 'active', false));
+  toggleClass(`panel-${name}`, 'active', true);
 
-  const meta = SECTION_META[name] || {};
-  document.getElementById('topbarTitle').textContent = meta.title || name;
-  document.getElementById('topbarSub').textContent   = meta.sub   || '';
+  const meta = SECTIONS[name] || {};
+  $('topbarTitle').textContent = meta.title || name;
+  $('topbarSub').textContent   = meta.sub   || '';
 
   currentSection = name;
   loadSectionForms(name);
 }
 
-/* ── Load data into forms ───────────────────────────────────── */
 function loadSectionForms(section) {
-  switch (section) {
-    case 'hero':     loadHero();     break;
-    case 'about':    loadAbout();    break;
-    case 'skills':   loadSkills();   break;
-    case 'projects': loadProjects(); break;
-    case 'contact':  loadContact();  break;
-  }
+  SECTIONS[section]?.load();
 }
 
-function loadHero() {
-  const h = currentData.hero;
-  document.getElementById('hero-name').value     = h.name     || '';
-  document.getElementById('hero-greeting').value = h.greeting || '';
-  document.getElementById('hero-tagline').value  = h.tagline  || '';
-  tagInputs.phrases.set(h.phrases || []);
-  tagInputs.chips.set(h.chips   || []);
-}
-
-function loadAbout() {
-  const a = currentData.about;
-  document.getElementById('about-status').value = a.status || '';
-  (a.bio || []).forEach((text, i) => {
-    const el = document.getElementById(`about-bio-${i}`);
-    if (el) el.value = text;
-  });
-  renderStatsEditor(a.stats || []);
-}
-
-function loadSkills() {
-  renderSkillGroups(currentData.skills || []);
-}
-
-function loadProjects() {
-  renderProjectsAdminList(currentData.projects || []);
-}
-
-function loadContact() {
-  const c = currentData.contact;
-  document.getElementById('contact-email').value    = c.email    || '';
-  document.getElementById('contact-github').value   = c.github   || '';
-  document.getElementById('contact-linkedin').value = c.linkedin || '';
-}
-
-/* ── Save section ───────────────────────────────────────────── */
 function saveSection(section) {
-  switch (section) {
-    case 'hero':     saveHero();     break;
-    case 'about':    saveAbout();    break;
-    case 'skills':   saveSkills();   break;
-    case 'projects': /* projects save on modal */ break;
-    case 'contact':  saveContact();  break;
-  }
-  if (section !== 'projects') {
-    window.PortfolioData.save(currentData);
-    markClean(section);
-    showToast('✅ Đã lưu thành công!', 'success');
-  }
-}
-
-function saveHero() {
-  currentData.hero.name     = document.getElementById('hero-name').value.trim();
-  currentData.hero.greeting = document.getElementById('hero-greeting').value.trim();
-  currentData.hero.tagline  = document.getElementById('hero-tagline').value.trim();
-  currentData.hero.phrases  = tagInputs.phrases.get();
-  currentData.hero.chips    = tagInputs.chips.get();
-}
-
-function saveAbout() {
-  currentData.about.status = document.getElementById('about-status').value.trim();
-  currentData.about.bio = [0,1,2].map(i => {
-    const el = document.getElementById(`about-bio-${i}`);
-    return el ? el.value.trim() : '';
-  }).filter(Boolean);
-  currentData.about.stats = getStatsFromEditor();
-}
-
-function saveSkills() {
-  currentData.skills = getSkillGroupsFromDOM();
-}
-
-function saveContact() {
-  currentData.contact.email    = document.getElementById('contact-email').value.trim();
-  currentData.contact.github   = document.getElementById('contact-github').value.trim();
-  currentData.contact.linkedin = document.getElementById('contact-linkedin').value.trim();
+  const save = SECTIONS[section]?.save;
+  if (!save) return;
+  save();
+  window.PortfolioData.save(currentData);
+  setDirty(section, false);
+  showToast('✅ Đã lưu thành công!', 'success');
 }
 
 /* ── Dirty indicator ────────────────────────────────────────── */
-function markDirty(section) {
-  const link = document.querySelector(`.sidebar-link[data-section="${section}"]`);
-  if (link) link.classList.add('dirty');
-}
-function markClean(section) {
-  const link = document.querySelector(`.sidebar-link[data-section="${section}"]`);
-  if (link) link.classList.remove('dirty');
+function setDirty(section, dirty = true) {
+  toggleClass(document.querySelector(`.sidebar-link[data-section="${section}"]`), 'dirty', dirty);
 }
 
 /* Watch inputs for dirty state */
 document.addEventListener('input', e => {
   const panel = e.target.closest('.admin-panel');
-  if (panel) {
-    const section = panel.id.replace('panel-', '');
-    markDirty(section);
-  }
+  if (panel) setDirty(panel.id.replace('panel-', ''));
 });
 
 /* ── Stats editor (About) ───────────────────────────────────── */
 function renderStatsEditor(stats) {
-  const wrap = document.getElementById('about-stats-wrap');
-  const normalized = stats.length ? stats : [{num:'',label:''},{num:'',label:''},{num:'',label:''},{num:'',label:''}];
-  wrap.innerHTML = normalized.map((s,i) => `
+  const normalized = stats.length ? stats : Array.from({ length: 4 }, () => ({ num: '', label: '' }));
+  setHtml('about-stats-wrap', normalized.map((s, i) => `
     <div class="form-row" style="margin-bottom:12px">
       <div class="form-group" style="margin-bottom:0">
-        <label>Số liệu ${i+1} — Giá trị</label>
-        <input type="text" class="stat-num" data-idx="${i}" value="${s.num || ''}" placeholder="4+" />
+        <label>Số liệu ${i + 1} — Giá trị</label>
+        <input type="text" class="stat-num" data-idx="${i}" value="${escapeHtml(s.num || '')}" placeholder="4+" />
       </div>
       <div class="form-group" style="margin-bottom:0">
         <label>Nhãn</label>
-        <input type="text" class="stat-label" data-idx="${i}" value="${s.label || ''}" placeholder="Dự án thực tế" />
+        <input type="text" class="stat-label" data-idx="${i}" value="${escapeHtml(s.label || '')}" placeholder="Dự án thực tế" />
       </div>
     </div>
-  `).join('');
+  `).join(''));
 }
 
 function getStatsFromEditor() {
-  const nums   = [...document.querySelectorAll('.stat-num')];
-  const labels = [...document.querySelectorAll('.stat-label')];
+  const nums   = $$('.stat-num');
+  const labels = $$('.stat-label');
   return nums.map((el, i) => ({
     num:   el.value.trim(),
     label: labels[i]?.value.trim() || '',
@@ -275,14 +267,12 @@ function getStatsFromEditor() {
 }
 
 /* ── Skill groups ───────────────────────────────────────────── */
-const ICON_OPTIONS = ['code','server','database','box'];
+const ICON_OPTIONS = ['code', 'server', 'database', 'box'];
 
 function renderSkillGroups(groups) {
-  const wrap = document.getElementById('skills-groups-wrap');
+  const wrap = $('skills-groups-wrap');
   wrap.innerHTML = '';
-  groups.forEach((g, gi) => {
-    wrap.appendChild(buildSkillGroupEl(g, gi));
-  });
+  groups.forEach((g, gi) => wrap.appendChild(buildSkillGroupEl(g, gi)));
 }
 
 function buildSkillGroupEl(group, gi) {
@@ -291,15 +281,15 @@ function buildSkillGroupEl(group, gi) {
   el.dataset.gi = gi;
   el.innerHTML = `
     <div class="skill-group-header">
-      <input class="skill-group-title-input" type="text" value="${escHtml(group.title)}" placeholder="Tên nhóm" title="Tên nhóm skill"/>
+      <input class="skill-group-title-input" type="text" value="${escapeHtml(group.title)}" placeholder="Tên nhóm" title="Tên nhóm skill"/>
       <select class="icon-select skill-group-icon">
-        ${ICON_OPTIONS.map(o => `<option value="${o}" ${o===group.iconType?'selected':''}>${o}</option>`).join('')}
+        ${ICON_OPTIONS.map(o => `<option value="${o}" ${o === group.iconType ? 'selected' : ''}>${o}</option>`).join('')}
       </select>
-      <svg class="skill-group-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      ${svgIcon('caret', { size: 16, className: 'skill-group-caret' })}
     </div>
     <div class="skill-group-body">
       <div class="skill-items-list" id="skill-items-${gi}">
-        ${group.items.map((it, ii) => buildSkillChipHtml(it, gi, ii)).join('')}
+        ${renderSkillChips(group.items)}
       </div>
       <div class="skill-add-row">
         <input type="text" placeholder="Thêm skill... (Enter)" id="skill-add-input-${gi}"/>
@@ -332,7 +322,7 @@ function buildSkillGroupEl(group, gi) {
     if (!confirm('Xoá nhóm skill này?')) return;
     currentData.skills.splice(gi, 1);
     renderSkillGroups(currentData.skills);
-    markDirty('skills');
+    setDirty('skills');
   });
 
   /* Event delegation for chip actions */
@@ -340,51 +330,57 @@ function buildSkillGroupEl(group, gi) {
     const chipEl = ev.target.closest('[data-chip-idx]');
     if (!chipEl) return;
     const ii = parseInt(chipEl.dataset.chipIdx);
+    const items = currentData.skills[gi].items;
     if (ev.target.classList.contains('tag-remove')) {
-      currentData.skills[gi].items.splice(ii, 1);
-      renderSingleGroupItems(gi);
-      markDirty('skills');
+      items.splice(ii, 1);
     } else if (ev.target.classList.contains('btn-primary-toggle')) {
-      currentData.skills[gi].items[ii].primary = !currentData.skills[gi].items[ii].primary;
-      renderSingleGroupItems(gi);
-      markDirty('skills');
+      items[ii].primary = !items[ii].primary;
+    } else {
+      return;
     }
+    renderSingleGroupItems(gi);
+    setDirty('skills');
   });
 
   return el;
 }
 
-function buildSkillChipHtml(item, gi, ii) {
-  return `
-    <span class="skill-item-chip ${item.primary ? 'is-primary' : ''}" data-chip-idx="${ii}">
-      ${escHtml(item.name)}
+function buildSkillChipHtml(item, ii) {
+  return chipHtml({
+    className: `skill-item-chip ${item.primary ? 'is-primary' : ''}`,
+    label: item.name,
+    dataAttrs: `data-chip-idx="${ii}"`,
+    extraButtons: `
       <button type="button" class="btn-primary-toggle" title="${item.primary ? 'Bỏ primary' : 'Đặt primary'}">
         ${item.primary ? '★' : '☆'}
-      </button>
-      <button type="button" class="tag-remove" title="Xoá">×</button>
-    </span>`;
+      </button>`,
+    removeAttrs: 'title="Xoá"',
+  });
+}
+
+function renderSkillChips(items) {
+  return (items || []).map(buildSkillChipHtml).join('');
 }
 
 function renderSingleGroupItems(gi) {
-  const listEl = document.getElementById(`skill-items-${gi}`);
+  const listEl = $(`skill-items-${gi}`);
   if (!listEl) return;
-  listEl.innerHTML = currentData.skills[gi].items.map((it,ii) => buildSkillChipHtml(it,gi,ii)).join('');
+  listEl.innerHTML = renderSkillChips(currentData.skills[gi].items);
 }
 
 function addSkillItem(gi, name, primary) {
   if (!currentData.skills[gi]) return;
   currentData.skills[gi].items.push({ name, primary });
   renderSingleGroupItems(gi);
-  markDirty('skills');
+  setDirty('skills');
 }
 
 function addSkillGroup() {
   currentData.skills.push({ title: 'Nhóm mới', iconType: 'code', items: [] });
   renderSkillGroups(currentData.skills);
-  markDirty('skills');
+  setDirty('skills');
   /* Auto scroll to new group */
-  const wrap = document.getElementById('skills-groups-wrap');
-  wrap.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('skills-groups-wrap').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function getSkillGroupsFromDOM() {
@@ -401,18 +397,18 @@ function getSkillGroupsFromDOM() {
 
 /* ── Projects list ──────────────────────────────────────────── */
 function renderProjectsAdminList(projects) {
-  const list = document.getElementById('projectsAdminList');
-  list.innerHTML = projects.map((p, i) => `
+  const list = $('projectsAdminList');
+  list.innerHTML = projects.map(p => `
     <div class="project-admin-card" data-pid="${p.id}">
       <span class="drag-handle" title="Kéo để sắp xếp">⠿</span>
       <img class="project-admin-thumb"
            src="${p.image || ''}"
-           alt="${escHtml(p.title)}"
+           alt="${escapeHtml(p.title)}"
            onerror="this.style.background='#1a1a2e'"
       />
       <div class="project-admin-info">
-        <h4>${escHtml(p.title)}</h4>
-        <p>${(p.stack || []).slice(0,4).join(' · ')}${p.stack?.length > 4 ? ' …' : ''}</p>
+        <h4>${escapeHtml(p.title)}</h4>
+        <p>${(p.stack || []).slice(0, 4).join(' · ')}${p.stack?.length > 4 ? ' …' : ''}</p>
       </div>
       <div class="project-admin-actions">
         <button class="btn-edit-project" data-pid="${p.id}">✏️ Sửa</button>
@@ -421,10 +417,10 @@ function renderProjectsAdminList(projects) {
     </div>
   `).join('');
 
-  list.querySelectorAll('.btn-edit-project').forEach(btn => {
+  $$('.btn-edit-project', list).forEach(btn => {
     btn.addEventListener('click', () => openModal(btn.dataset.pid));
   });
-  list.querySelectorAll('.btn-delete-project').forEach(btn => {
+  $$('.btn-delete-project', list).forEach(btn => {
     btn.addEventListener('click', () => deleteProject(btn.dataset.pid));
   });
 }
@@ -438,96 +434,85 @@ function deleteProject(pid) {
 }
 
 /* ── Project modal ──────────────────────────────────────────── */
+const PROJECT_FIELDS = {
+  title:  'proj-title',
+  desc:   'proj-desc',
+  github: 'proj-github',
+  demo:   'proj-demo',
+  image:  'proj-image-url',
+};
+
+const CASE_STUDY_FIELDS = {
+  problem:  'proj-cs-problem',
+  solution: 'proj-cs-solution',
+  result:   'proj-cs-result',
+};
+
+/* Filter tag checkboxes: checkbox id ↔ tag written into filterTags */
+const FILTER_TAGS = [
+  { id: 'tag-fullstack', tag: 'fullstack' },
+  { id: 'tag-frontend',  tag: 'frontend'  },
+  { id: 'tag-team',      tag: 'team'      },
+];
+
+/* Badge checkboxes: how to detect an existing badge and how to build a new one */
+const BADGE_DEFS = [
+  {
+    id: 'badge-team',
+    matches: b => b.type === 'team',
+    build: () => ({ text: `👥 Nhóm ${getValue('badge-team-count') || '3'} người`, type: 'team' }),
+    onLoad: badge => setValue('badge-team-count', badge ? (badge.text.match(/\d+/)?.[0] || 3) : 3),
+  },
+  { id: 'badge-solo',           matches: b => b.type === 'solo',            build: () => ({ text: '👤 Solo',    type: 'solo' }) },
+  { id: 'badge-ai',             matches: b => b.type === 'ai',              build: () => ({ text: '🤖 AI',      type: 'ai'   }) },
+  { id: 'badge-fullstack-cat',  matches: b => b.text === 'Full-Stack',      build: () => ({ text: 'Full-Stack', type: ''     }) },
+  { id: 'badge-frontend-cat',   matches: b => b.text === 'Frontend',        build: () => ({ text: 'Frontend',   type: ''     }) },
+];
+
 function openModal(pid) {
   editingProjectId = pid;
-  const modal = document.getElementById('projectModal');
-  document.getElementById('modalTitle').textContent = pid ? 'Sửa Project' : 'Thêm Project mới';
+  $('modalTitle').textContent = pid ? 'Sửa Project' : 'Thêm Project mới';
 
   const proj = pid ? currentData.projects.find(p => p.id === pid) : null;
 
-  /* Fill form */
-  document.getElementById('proj-title').value    = proj?.title  || '';
-  document.getElementById('proj-desc').value     = proj?.desc   || '';
-  document.getElementById('proj-github').value   = proj?.github || '';
-  document.getElementById('proj-demo').value     = proj?.demo   || '';
-
-  const imgUrl = proj?.image || '';
-  document.getElementById('proj-image-url').value = imgUrl;
-  updateImagePreview(imgUrl);
-
-  /* Stack */
+  fillFields(PROJECT_FIELDS, proj || {});
+  updateImagePreview(proj?.image || '');
   tagInputs.stack.set(proj?.stack || []);
+  fillFields(CASE_STUDY_FIELDS, proj?.caseStudy || {});
 
-  /* Filter tags */
   const tags = proj?.filterTags || '';
-  document.getElementById('tag-fullstack').checked = tags.includes('fullstack');
-  document.getElementById('tag-frontend').checked  = tags.includes('frontend');
-  document.getElementById('tag-team').checked      = tags.includes('team');
+  FILTER_TAGS.forEach(({ id, tag }) => setChecked(id, tags.includes(tag)));
 
-  /* Badges */
   const badges = proj?.badges || [];
-  const teamBadge = badges.find(b => b.type === 'team');
-  document.getElementById('badge-team').checked         = !!teamBadge;
-  document.getElementById('badge-team-count').value     = teamBadge ? (teamBadge.text.match(/\d+/)?.[0] || 3) : 3;
-  document.getElementById('badge-solo').checked         = badges.some(b => b.type === 'solo');
-  document.getElementById('badge-ai').checked           = badges.some(b => b.type === 'ai');
-  document.getElementById('badge-fullstack-cat').checked = badges.some(b => b.text === 'Full-Stack');
-  document.getElementById('badge-frontend-cat').checked  = badges.some(b => b.text === 'Frontend');
+  BADGE_DEFS.forEach(def => {
+    const badge = badges.find(def.matches);
+    setChecked(def.id, !!badge);
+    def.onLoad?.(badge);
+  });
 
-  /* Case study */
-  document.getElementById('proj-cs-problem').value  = proj?.caseStudy?.problem  || '';
-  document.getElementById('proj-cs-solution').value = proj?.caseStudy?.solution || '';
-  document.getElementById('proj-cs-result').value   = proj?.caseStudy?.result   || '';
-
-  modal.classList.add('open');
-  document.getElementById('proj-title').focus();
+  toggleClass('projectModal', 'open', true);
+  $('proj-title').focus();
 }
 
 function closeModal() {
-  document.getElementById('projectModal').classList.remove('open');
+  toggleClass('projectModal', 'open', false);
   editingProjectId = null;
 }
 
 function saveProjectFromModal() {
-  const title = document.getElementById('proj-title').value.trim();
-  if (!title) { showToast('⚠️ Tên dự án không được để trống', 'error'); return; }
+  const fields = collectFields(PROJECT_FIELDS, {});
+  if (!fields.title) { showToast('⚠️ Tên dự án không được để trống', 'error'); return; }
 
-  /* Build filter tags string */
-  const tagParts = [];
-  if (document.getElementById('tag-fullstack').checked) tagParts.push('fullstack');
-  if (document.getElementById('tag-frontend').checked)  tagParts.push('frontend');
-  if (document.getElementById('tag-team').checked)      tagParts.push('team');
-
-  /* Build badges */
-  const badges = [];
-  if (document.getElementById('badge-team').checked) {
-    const count = document.getElementById('badge-team-count').value || '3';
-    badges.push({ text: `👥 Nhóm ${count} người`, type: 'team' });
-  }
-  if (document.getElementById('badge-solo').checked)         badges.push({ text: '👤 Solo',    type: 'solo' });
-  if (document.getElementById('badge-ai').checked)           badges.push({ text: '🤖 AI',      type: 'ai'   });
-  if (document.getElementById('badge-fullstack-cat').checked)badges.push({ text: 'Full-Stack', type: ''     });
-  if (document.getElementById('badge-frontend-cat').checked) badges.push({ text: 'Frontend',   type: ''     });
-
-  /* Build case study */
-  const csP = document.getElementById('proj-cs-problem').value.trim();
-  const csS = document.getElementById('proj-cs-solution').value.trim();
-  const csR = document.getElementById('proj-cs-result').value.trim();
-  const caseStudy = (csP || csS || csR)
-    ? { problem: csP, solution: csS, result: csR }
-    : null;
+  const caseStudyFields = collectFields(CASE_STUDY_FIELDS, {});
+  const hasCaseStudy = Object.values(caseStudyFields).some(Boolean);
 
   const proj = {
-    id:          editingProjectId || slugify(title),
-    title,
-    desc:        document.getElementById('proj-desc').value.trim(),
-    filterTags:  tagParts.join(' '),
-    image:       document.getElementById('proj-image-url').value.trim(),
-    stack:       tagInputs.stack.get(),
-    badges,
-    caseStudy,
-    github:      document.getElementById('proj-github').value.trim(),
-    demo:        document.getElementById('proj-demo').value.trim(),
+    ...fields,
+    id:         editingProjectId || slugify(fields.title),
+    filterTags: FILTER_TAGS.filter(t => isChecked(t.id)).map(t => t.tag).join(' '),
+    stack:      tagInputs.stack.get(),
+    badges:     BADGE_DEFS.filter(def => isChecked(def.id)).map(def => def.build()),
+    caseStudy:  hasCaseStudy ? caseStudyFields : null,
   };
 
   if (editingProjectId) {
@@ -544,21 +529,25 @@ function saveProjectFromModal() {
 }
 
 /* ── Image preview ──────────────────────────────────────────── */
+function imgPlaceholder(icon, text, { size = 32, strokeWidth = 1.5, style = '' } = {}) {
+  return `
+    <div class="img-preview-placeholder"${style ? ` style="${style}"` : ''}>
+      ${svgIcon(icon, { size, strokeWidth })}
+      <span>${text}</span>
+    </div>`;
+}
+
 function updateImagePreview(src) {
-  const wrap = document.getElementById('imgPreviewWrap');
+  const wrap = $('imgPreviewWrap');
   if (!src) {
-    wrap.innerHTML = `
-      <div class="img-preview-placeholder">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-        <span>Chưa có ảnh</span>
-      </div>`;
+    wrap.innerHTML = imgPlaceholder('image', 'Chưa có ảnh');
     return;
   }
   const img = document.createElement('img');
   img.src = src;
   img.alt = 'Preview';
   img.onerror = () => {
-    wrap.innerHTML = `<div class="img-preview-placeholder" style="color:#ef4444"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><span>Không tải được ảnh</span></div>`;
+    wrap.innerHTML = imgPlaceholder('xCircle', 'Không tải được ảnh', { size: 24, strokeWidth: 2, style: 'color:#ef4444' });
   };
   wrap.innerHTML = '';
   wrap.appendChild(img);
@@ -567,23 +556,20 @@ function updateImagePreview(src) {
 /* ── Tag input factory ──────────────────────────────────────── */
 function createTagInput(listId, inputId) {
   let items = [];
-  const listEl  = document.getElementById(listId);
-  const inputEl = document.getElementById(inputId);
+  const listEl  = $(listId);
+  const inputEl = $(inputId);
 
   function render() {
-    listEl.innerHTML = items.map((item, i) => `
-      <span class="tag-chip">
-        ${escHtml(item)}
-        <button type="button" class="tag-remove" data-idx="${i}">×</button>
-      </span>`).join('');
+    listEl.innerHTML = items
+      .map((item, i) => chipHtml({ className: 'tag-chip', label: item, removeAttrs: `data-idx="${i}"` }))
+      .join('');
   }
 
   listEl.addEventListener('click', e => {
     if (e.target.classList.contains('tag-remove')) {
-      const idx = parseInt(e.target.dataset.idx);
-      items.splice(idx, 1);
+      items.splice(parseInt(e.target.dataset.idx), 1);
       render();
-      inputEl.closest('.admin-panel')?.dispatchEvent(new Event('input', {bubbles:true}));
+      inputEl.closest('.admin-panel')?.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
 
@@ -594,7 +580,7 @@ function createTagInput(listId, inputId) {
       if (val && !items.includes(val)) {
         items.push(val);
         render();
-        inputEl.dispatchEvent(new Event('input', {bubbles:true}));
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
       }
       inputEl.value = '';
     }
@@ -610,18 +596,9 @@ function createTagInput(listId, inputId) {
 /* ── Toast ──────────────────────────────────────────────────── */
 let toastTimer = null;
 function showToast(msg, type = 'success') {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
   el.className = `toast ${type} show`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
-}
-
-/* ── Utilities ──────────────────────────────────────────────── */
-function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function slugify(str) {
-  return str.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 }
