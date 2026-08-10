@@ -57,13 +57,32 @@ describe('PortfolioData.get', () => {
   });
 
   it('returns the stored payload when present', () => {
-    localStorage.setItem(KEY, JSON.stringify({ hero: { name: 'Stored' } }));
-    expect(PortfolioData.get()).toEqual({ hero: { name: 'Stored' } });
+    const stored = PortfolioData.getDefault();
+    stored.hero.name = 'Stored';
+    localStorage.setItem(KEY, JSON.stringify(stored));
+    expect(PortfolioData.get()).toEqual(stored);
   });
 
   it('falls back to defaults when the stored payload is corrupted', () => {
     localStorage.setItem(KEY, '{not json');
     expect(PortfolioData.get()).toEqual(PortfolioData.getDefault());
+  });
+
+  it('falls back to defaults when the stored payload is structurally invalid', () => {
+    localStorage.setItem(KEY, JSON.stringify({ hero: { name: 'Stored' } }));
+    expect(PortfolioData.get()).toEqual(PortfolioData.getDefault());
+  });
+
+  it('reports the failure stage instead of swallowing it', () => {
+    const stages = [];
+    const listener = e => stages.push(e.detail.stage);
+    window.addEventListener('portfoliodata:error', listener);
+    localStorage.setItem(KEY, '{not json');
+    PortfolioData.get();
+    localStorage.setItem(KEY, JSON.stringify({ hero: {} }));
+    PortfolioData.get();
+    window.removeEventListener('portfoliodata:error', listener);
+    expect(stages).toEqual(['parse', 'validate']);
   });
 });
 
@@ -76,8 +95,15 @@ describe('PortfolioData.save / reset', () => {
     expect(PortfolioData.get().contact.email).toBe('me@example.com');
   });
 
+  it('rejects a structurally invalid payload instead of overwriting good data', () => {
+    expect(() => PortfolioData.save({ hero: { name: 'Temp' } })).toThrow(PortfolioData.StorageError);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('reset drops the stored payload so defaults come back', () => {
-    PortfolioData.save({ hero: { name: 'Temp' } });
+    const data = PortfolioData.getDefault();
+    data.hero.name = 'Temp';
+    PortfolioData.save(data);
     PortfolioData.reset();
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(PortfolioData.get()).toEqual(PortfolioData.getDefault());
