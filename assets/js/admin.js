@@ -50,10 +50,6 @@ function chipHtml({ className = '', label, dataAttrs = '', extraButtons = '', re
 document.addEventListener('DOMContentLoaded', () => {
   currentData = window.PortfolioData.get();
 
-  if (sessionStorage.getItem('admin_auth') === 'true') {
-    showAdmin();
-  }
-
   /* Login form */
   $('loginForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -132,6 +128,11 @@ document.addEventListener('DOMContentLoaded', () => {
   tagInputs.phrases = createTagInput('hero-phrases-list', 'hero-phrases-input');
   tagInputs.chips   = createTagInput('hero-chips-list',   'hero-chips-input');
   tagInputs.stack   = createTagInput('proj-stack-list',   'proj-stack-input');
+
+  /* Restore an existing session — after the tag inputs the forms depend on exist */
+  if (sessionStorage.getItem('admin_auth') === 'true') {
+    showAdmin();
+  }
 });
 
 /* ── Auth helpers ───────────────────────────────────────────── */
@@ -602,3 +603,20 @@ function showToast(msg, type = 'success') {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
+
+/* ── Exposed for tests ──────────────────────────────────────── */
+window.AdminApp = {
+  showToast, createTagInput,
+  switchSection, loadSectionForms, saveSection,
+  setDirty,
+  renderStatsEditor, getStatsFromEditor,
+  renderSkillGroups, renderSingleGroupItems, addSkillItem, addSkillGroup, getSkillGroupsFromDOM,
+  renderProjectsAdminList, deleteProject,
+  openModal, closeModal, saveProjectFromModal, updateImagePreview,
+  tagInputs,
+  get data()          { return currentData; },
+  set data(v)         { currentData = v; },
+  get section()       { return currentSection; },
+  set section(v)      { currentSection = v; },
+  get editingId()     { return editingProjectId; },
+};

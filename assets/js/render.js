@@ -217,3 +217,9 @@ function renderAll() {
 }
 
 document.addEventListener('DOMContentLoaded', renderAll);
+
+/* ─── Exposed for tests ──────────────────────────────────── */
+window.PortfolioRender = {
+  initials, badgeClass, contactCard,
+  renderHero, renderAbout, renderSkills, renderProjects, renderContact, renderFooter, renderAll,
+};
