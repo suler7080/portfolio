@@ -26,12 +26,13 @@ Bao gồm **Admin Panel (CMS)** để chỉnh sửa nội dung trực tiếp qua
 ```
 portfolio/
 ├── index.html          ← Public view
-├── admin.html          ← Admin CMS panel (password: admin123)
+├── admin.html          ← Admin CMS panel (client-side only)
 ├── assets/
 │   ├── css/
 │   │   ├── style.css   ← Portfolio styles
 │   │   └── admin.css   ← Admin panel styles
 │   ├── js/
+│   │   ├── security.js ← Escaping / URL validation helpers
 │   │   ├── data.js     ← Data layer (localStorage)
 │   │   ├── render.js   ← Render engine
 │   │   ├── main.js     ← Portfolio interactions
@@ -56,7 +57,22 @@ npx serve .
 
 ## 🔐 Admin Panel
 
-Mở `admin.html` trong trình duyệt, đăng nhập bằng password mặc định `admin123`.
+Mở `admin.html` qua `http://localhost` hoặc https — form login dùng Web Crypto, cần
+secure context.
+
+> **Lưu ý bảo mật.** Đây là site tĩnh: toàn bộ dữ liệu nằm trong `localStorage` của
+> trình duyệt và cảnh "login" chỉ là một lớp giảm tò mò — **không phải xác thực**.
+> Ai cũng đọc được code và bỏ qua nó. Không đặt dữ liệu nhạy cảm vào panel này; nếu
+> cần bảo vệ thật thì phải có backend + auth phía server (hoặc đặt sau reverse proxy
+> có auth).
+
+Passphrase được so sánh bằng SHA-256 (`ADMIN_PASSWORD_SHA256` trong
+`assets/js/admin.js`), không lưu plaintext. Để đổi:
+
+```bash
+printf '%s' 'passphrase-moi' | shasum -a 256
+# dán hash vào ADMIN_PASSWORD_SHA256
+```
 
 Có thể chỉnh sửa:
 - **Hero**: tên, tagline, typed phrases, chips
