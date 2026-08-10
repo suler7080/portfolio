@@ -5,6 +5,9 @@
 
 const ADMIN_PASSWORD = 'admin123';
 
+/* Base64 images are stored in localStorage, whose quota is ~5MB. */
+const MAX_IMAGE_BYTES = 512 * 1024;
+
 /* ── State ─────────────────────────────────────────────────── */
 let currentData    = null;   // working copy (modified but not yet saved)
 let currentSection = 'hero';
@@ -13,109 +16,246 @@ let editingProjectId = null; // null = add new
 /* Tag-input instances */
 const tagInputs = {};
 
+/* DOM / storage access helpers */
+/** Required element — throws a descriptive error instead of a bare TypeError. */
+function el(id) {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Missing element #${id} in admin.html`);
+  return node;
+}
+
+/** Runs one bootstrap step in isolation so one missing element can't abort init. */
+function initStep(name, fn) {
+  try {
+    fn();
+  } catch (err) {
+    reportError(`Không khởi tạo được "${name}"`, err);
+  }
+}
+
+/** Surfaces an error to the user (toast) and to the console. */
+function reportError(message, err) {
+  console.error(`[admin] ${message}`, err);
+  const detail = err && err.message ? `: ${err.message}` : '';
+  try {
+    showToast(`⚠️ ${message}${detail}`, 'error');
+  } catch (toastErr) {
+    console.error('[admin] toast unavailable:', toastErr);
+  }
+}
+
+/** sessionStorage access throws in some privacy modes — degrade, don't crash. */
+function sessionGet(key) {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch (err) {
+    console.warn(`[admin] sessionStorage read failed for "${key}":`, err);
+    return null;
+  }
+}
+
+function sessionSet(key, value) {
+  try {
+    window.sessionStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    console.warn(`[admin] sessionStorage write failed for "${key}":`, err);
+    return false;
+  }
+}
+
+function sessionRemove(key) {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch (err) {
+    console.warn(`[admin] sessionStorage remove failed for "${key}":`, err);
+  }
+}
+
+/**
+ * Persists currentData, surfacing any storage failure to the user.
+ * Returns true only when the data actually reached localStorage.
+ */
+function persist(actionLabel) {
+  try {
+    window.PortfolioData.save(currentData);
+    return true;
+  } catch (err) {
+    reportError(`${actionLabel} thất bại`, err);
+    return false;
+  }
+}
+
 /* ── Bootstrap ─────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
   currentData = window.PortfolioData.get();
 
-  if (sessionStorage.getItem('admin_auth') === 'true') {
-    showAdmin();
+  if (sessionGet('admin_auth') === 'true') {
+    initStep('admin shell', showAdmin);
   }
 
   /* Login form */
-  document.getElementById('loginForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const pw = document.getElementById('loginPassword').value;
-    const err = document.getElementById('loginError');
-    if (pw === ADMIN_PASSWORD) {
-      sessionStorage.setItem('admin_auth', 'true');
-      err.classList.add('hidden');
-      showAdmin();
-    } else {
-      err.classList.remove('hidden');
-      document.getElementById('loginPassword').value = '';
-      document.getElementById('loginPassword').focus();
-    }
+  initStep('login form', () => {
+    el('loginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const pw = el('loginPassword').value;
+      const errEl = el('loginError');
+      if (pw === ADMIN_PASSWORD) {
+        if (!sessionSet('admin_auth', 'true')) {
+          showToast('⚠️ Không lưu được phiên đăng nhập — bạn sẽ phải đăng nhập lại sau khi tải lại trang.', 'error');
+        }
+        errEl.classList.add('hidden');
+        showAdmin();
+      } else {
+        errEl.classList.remove('hidden');
+        el('loginPassword').value = '';
+        el('loginPassword').focus();
+      }
+    });
   });
 
   /* Logout */
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    sessionStorage.removeItem('admin_auth');
-    location.reload();
+  initStep('logout button', () => {
+    el('logoutBtn').addEventListener('click', () => {
+      sessionRemove('admin_auth');
+      location.reload();
+    });
   });
 
   /* Sidebar nav */
-  document.querySelectorAll('.sidebar-link').forEach(btn => {
-    btn.addEventListener('click', () => {
-      switchSection(btn.dataset.section);
-      closeSidebar();
+  initStep('sidebar nav', () => {
+    document.querySelectorAll('.sidebar-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        try {
+          switchSection(btn.dataset.section);
+        } catch (err) {
+          reportError(`Không mở được section "${btn.dataset.section}"`, err);
+        }
+        closeSidebar();
+      });
     });
   });
 
   /* Mobile sidebar toggle */
-  document.getElementById('sidebarToggle').addEventListener('click', () => {
-    document.getElementById('adminSidebar').classList.toggle('open');
+  initStep('sidebar toggle', () => {
+    el('sidebarToggle').addEventListener('click', () => {
+      el('adminSidebar').classList.toggle('open');
+    });
   });
 
   /* Top bar buttons */
-  document.getElementById('btnSaveSection').addEventListener('click', () => saveSection(currentSection));
-  document.getElementById('btnResetSection').addEventListener('click', () => {
-    if (!confirm('Reset section này về mặc định? Thay đổi của bạn sẽ mất.')) return;
-    const defaults = window.PortfolioData.getDefault();
-    currentData[currentSection] = defaults[currentSection];
-    loadSectionForms(currentSection);
-    markClean(currentSection);
-    showToast('Đã reset về mặc định', 'success');
+  initStep('save button', () => {
+    el('btnSaveSection').addEventListener('click', () => saveSection(currentSection));
+  });
+  initStep('reset button', () => {
+    el('btnResetSection').addEventListener('click', () => {
+      if (!confirm('Reset section này về mặc định? Thay đổi của bạn sẽ mất.')) return;
+      try {
+        const defaults = window.PortfolioData.getDefault();
+        currentData[currentSection] = defaults[currentSection];
+        loadSectionForms(currentSection);
+        markClean(currentSection);
+        showToast('Đã reset về mặc định', 'success');
+      } catch (err) {
+        reportError('Reset section thất bại', err);
+      }
+    });
   });
 
   /* Project modal */
-  document.getElementById('modalClose').addEventListener('click', closeModal);
-  document.getElementById('modalCancel').addEventListener('click', closeModal);
-  document.getElementById('btnSaveProject').addEventListener('click', saveProjectFromModal);
-  document.getElementById('btnAddProject').addEventListener('click', () => openModal(null));
+  initStep('project modal', () => {
+    el('modalClose').addEventListener('click', closeModal);
+    el('modalCancel').addEventListener('click', closeModal);
+    el('btnSaveProject').addEventListener('click', saveProjectFromModal);
+    el('btnAddProject').addEventListener('click', () => {
+      try {
+        openModal(null);
+      } catch (err) {
+        reportError('Không mở được form project', err);
+      }
+    });
+
+    const modal = el('projectModal');
+    modal.addEventListener('click', e => {
+      if (e.target === modal) closeModal();
+    });
+  });
 
   /* Image URL preview */
-  document.getElementById('proj-image-url').addEventListener('input', e => {
-    updateImagePreview(e.target.value);
+  initStep('image preview', () => {
+    el('proj-image-url').addEventListener('input', e => {
+      updateImagePreview(e.target.value);
+    });
   });
 
   /* Image file upload */
-  document.getElementById('btnUploadImg').addEventListener('click', () => {
-    document.getElementById('imgFileInput').click();
-  });
-  document.getElementById('imgFileInput').addEventListener('change', e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      document.getElementById('proj-image-url').value = ev.target.result;
-      updateImagePreview(ev.target.result);
-    };
-    reader.readAsDataURL(file);
-  });
-
-  /* Close modal on overlay click */
-  document.getElementById('projectModal').addEventListener('click', e => {
-    if (e.target === document.getElementById('projectModal')) closeModal();
+  initStep('image upload', () => {
+    el('btnUploadImg').addEventListener('click', () => {
+      el('imgFileInput').click();
+    });
+    el('imgFileInput').addEventListener('change', e => {
+      const input = e.target;
+      const file = input.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('⚠️ File không phải là ảnh', 'error');
+        input.value = '';
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        showToast(`⚠️ Ảnh quá lớn (${Math.round(file.size / 1024)}KB). Giới hạn ${MAX_IMAGE_BYTES / 1024}KB — hãy dùng URL ảnh.`, 'error');
+        input.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          el('proj-image-url').value = ev.target.result;
+          updateImagePreview(ev.target.result);
+        } catch (err) {
+          reportError('Không hiển thị được ảnh vừa chọn', err);
+        }
+        input.value = '';
+      };
+      reader.onerror = () => {
+        reportError('Không đọc được file ảnh', reader.error);
+        input.value = '';
+      };
+      reader.onabort = () => {
+        showToast('⚠️ Đã huỷ đọc file ảnh', 'error');
+        input.value = '';
+      };
+      try {
+        reader.readAsDataURL(file);
+      } catch (err) {
+        reportError('Không đọc được file ảnh', err);
+        input.value = '';
+      }
+    });
   });
 
   /* Add skill group */
-  document.getElementById('btnAddSkillGroup').addEventListener('click', addSkillGroup);
+  initStep('add skill group', () => {
+    el('btnAddSkillGroup').addEventListener('click', addSkillGroup);
+  });
 
   /* Init tag inputs (hero) */
-  tagInputs.phrases = createTagInput('hero-phrases-list', 'hero-phrases-input');
-  tagInputs.chips   = createTagInput('hero-chips-list',   'hero-chips-input');
-  tagInputs.stack   = createTagInput('proj-stack-list',   'proj-stack-input');
+  initStep('tag inputs', () => {
+    tagInputs.phrases = createTagInput('hero-phrases-list', 'hero-phrases-input');
+    tagInputs.chips   = createTagInput('hero-chips-list',   'hero-chips-input');
+    tagInputs.stack   = createTagInput('proj-stack-list',   'proj-stack-input');
+  });
 });
 
 /* ── Auth helpers ───────────────────────────────────────────── */
 function showAdmin() {
-  document.getElementById('loginOverlay').classList.add('hidden');
-  document.getElementById('adminShell').classList.remove('hidden');
+  el('loginOverlay').classList.add('hidden');
+  el('adminShell').classList.remove('hidden');
   loadSectionForms('hero');
 }
 
 function closeSidebar() {
-  document.getElementById('adminSidebar').classList.remove('open');
+  document.getElementById('adminSidebar')?.classList.remove('open');
 }
 
 /* ── Section navigation ─────────────────────────────────────── */
@@ -128,13 +268,14 @@ const SECTION_META = {
 };
 
 function switchSection(name) {
+  if (!SECTION_META[name]) throw new Error(`Unknown section "${name}"`);
   document.querySelectorAll('.sidebar-link').forEach(b => b.classList.toggle('active', b.dataset.section === name));
   document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById(`panel-${name}`).classList.add('active');
+  el(`panel-${name}`).classList.add('active');
 
-  const meta = SECTION_META[name] || {};
-  document.getElementById('topbarTitle').textContent = meta.title || name;
-  document.getElementById('topbarSub').textContent   = meta.sub   || '';
+  const meta = SECTION_META[name];
+  el('topbarTitle').textContent = meta.title;
+  el('topbarSub').textContent   = meta.sub;
 
   currentSection = name;
   loadSectionForms(name);
@@ -142,30 +283,36 @@ function switchSection(name) {
 
 /* ── Load data into forms ───────────────────────────────────── */
 function loadSectionForms(section) {
-  switch (section) {
-    case 'hero':     loadHero();     break;
-    case 'about':    loadAbout();    break;
-    case 'skills':   loadSkills();   break;
-    case 'projects': loadProjects(); break;
-    case 'contact':  loadContact();  break;
+  try {
+    switch (section) {
+      case 'hero':     loadHero();     break;
+      case 'about':    loadAbout();    break;
+      case 'skills':   loadSkills();   break;
+      case 'projects': loadProjects(); break;
+      case 'contact':  loadContact();  break;
+      default: throw new Error(`Unknown section "${section}"`);
+    }
+  } catch (err) {
+    reportError(`Không nạp được dữ liệu section "${section}"`, err);
   }
 }
 
 function loadHero() {
   const h = currentData.hero;
-  document.getElementById('hero-name').value     = h.name     || '';
-  document.getElementById('hero-greeting').value = h.greeting || '';
-  document.getElementById('hero-tagline').value  = h.tagline  || '';
+  el('hero-name').value     = h.name     || '';
+  el('hero-greeting').value = h.greeting || '';
+  el('hero-tagline').value  = h.tagline  || '';
+  if (!tagInputs.phrases || !tagInputs.chips) throw new Error('Tag inputs không khởi tạo được');
   tagInputs.phrases.set(h.phrases || []);
   tagInputs.chips.set(h.chips   || []);
 }
 
 function loadAbout() {
   const a = currentData.about;
-  document.getElementById('about-status').value = a.status || '';
+  el('about-status').value = a.status || '';
   (a.bio || []).forEach((text, i) => {
-    const el = document.getElementById(`about-bio-${i}`);
-    if (el) el.value = text;
+    const field = document.getElementById(`about-bio-${i}`);
+    if (field) field.value = text;
   });
   renderStatsEditor(a.stats || []);
 }
@@ -180,40 +327,55 @@ function loadProjects() {
 
 function loadContact() {
   const c = currentData.contact;
-  document.getElementById('contact-email').value    = c.email    || '';
-  document.getElementById('contact-github').value   = c.github   || '';
-  document.getElementById('contact-linkedin').value = c.linkedin || '';
+  el('contact-email').value    = c.email    || '';
+  el('contact-github').value   = c.github   || '';
+  el('contact-linkedin').value = c.linkedin || '';
 }
 
 /* ── Save section ───────────────────────────────────────────── */
 function saveSection(section) {
-  switch (section) {
-    case 'hero':     saveHero();     break;
-    case 'about':    saveAbout();    break;
-    case 'skills':   saveSkills();   break;
-    case 'projects': /* projects save on modal */ break;
-    case 'contact':  saveContact();  break;
+  if (section === 'projects') return true;  /* projects are saved from the modal */
+
+  /* Collecting form values must not leave a half-updated working copy persisted. */
+  const snapshot = JSON.parse(JSON.stringify(currentData));
+  try {
+    switch (section) {
+      case 'hero':    saveHero();    break;
+      case 'about':   saveAbout();   break;
+      case 'skills':  saveSkills();  break;
+      case 'contact': saveContact(); break;
+      default: throw new Error(`Unknown section "${section}"`);
+    }
+  } catch (err) {
+    currentData = snapshot;
+    reportError(`Không đọc được dữ liệu form "${section}"`, err);
+    return false;
   }
-  if (section !== 'projects') {
-    window.PortfolioData.save(currentData);
-    markClean(section);
-    showToast('✅ Đã lưu thành công!', 'success');
+
+  if (!persist('Lưu thay đổi')) {
+    currentData = snapshot;
+    loadSectionForms(section);
+    return false;
   }
+  markClean(section);
+  showToast('✅ Đã lưu thành công!', 'success');
+  return true;
 }
 
 function saveHero() {
-  currentData.hero.name     = document.getElementById('hero-name').value.trim();
-  currentData.hero.greeting = document.getElementById('hero-greeting').value.trim();
-  currentData.hero.tagline  = document.getElementById('hero-tagline').value.trim();
+  if (!tagInputs.phrases || !tagInputs.chips) throw new Error('Tag inputs không khởi tạo được');
+  currentData.hero.name     = el('hero-name').value.trim();
+  currentData.hero.greeting = el('hero-greeting').value.trim();
+  currentData.hero.tagline  = el('hero-tagline').value.trim();
   currentData.hero.phrases  = tagInputs.phrases.get();
   currentData.hero.chips    = tagInputs.chips.get();
 }
 
 function saveAbout() {
-  currentData.about.status = document.getElementById('about-status').value.trim();
+  currentData.about.status = el('about-status').value.trim();
   currentData.about.bio = [0,1,2].map(i => {
-    const el = document.getElementById(`about-bio-${i}`);
-    return el ? el.value.trim() : '';
+    const field = document.getElementById(`about-bio-${i}`);
+    return field ? field.value.trim() : '';
   }).filter(Boolean);
   currentData.about.stats = getStatsFromEditor();
 }
@@ -223,9 +385,9 @@ function saveSkills() {
 }
 
 function saveContact() {
-  currentData.contact.email    = document.getElementById('contact-email').value.trim();
-  currentData.contact.github   = document.getElementById('contact-github').value.trim();
-  currentData.contact.linkedin = document.getElementById('contact-linkedin').value.trim();
+  currentData.contact.email    = el('contact-email').value.trim();
+  currentData.contact.github   = el('contact-github').value.trim();
+  currentData.contact.linkedin = el('contact-linkedin').value.trim();
 }
 
 /* ── Dirty indicator ────────────────────────────────────────── */
@@ -249,7 +411,7 @@ document.addEventListener('input', e => {
 
 /* ── Stats editor (About) ───────────────────────────────────── */
 function renderStatsEditor(stats) {
-  const wrap = document.getElementById('about-stats-wrap');
+  const wrap = el('about-stats-wrap');
   const normalized = stats.length ? stats : [{num:'',label:''},{num:'',label:''},{num:'',label:''},{num:'',label:''}];
   wrap.innerHTML = normalized.map((s,i) => `
     <div class="form-row" style="margin-bottom:12px">
@@ -278,7 +440,7 @@ function getStatsFromEditor() {
 const ICON_OPTIONS = ['code','server','database','box'];
 
 function renderSkillGroups(groups) {
-  const wrap = document.getElementById('skills-groups-wrap');
+  const wrap = el('skills-groups-wrap');
   wrap.innerHTML = '';
   groups.forEach((g, gi) => {
     wrap.appendChild(buildSkillGroupEl(g, gi));
@@ -339,7 +501,11 @@ function buildSkillGroupEl(group, gi) {
   el.querySelector(`#skill-items-${gi}`).addEventListener('click', ev => {
     const chipEl = ev.target.closest('[data-chip-idx]');
     if (!chipEl) return;
-    const ii = parseInt(chipEl.dataset.chipIdx);
+    const ii = parseInt(chipEl.dataset.chipIdx, 10);
+    if (!Number.isInteger(ii) || !currentData.skills[gi]?.items[ii]) {
+      reportError('Không xác định được skill đã chọn', new Error(`invalid chip index "${chipEl.dataset.chipIdx}" in group ${gi}`));
+      return;
+    }
     if (ev.target.classList.contains('tag-remove')) {
       currentData.skills[gi].items.splice(ii, 1);
       renderSingleGroupItems(gi);
@@ -372,19 +538,25 @@ function renderSingleGroupItems(gi) {
 }
 
 function addSkillItem(gi, name, primary) {
-  if (!currentData.skills[gi]) return;
+  if (!currentData.skills[gi]) {
+    reportError('Không thêm được skill', new Error(`skill group ${gi} no longer exists`));
+    return;
+  }
   currentData.skills[gi].items.push({ name, primary });
   renderSingleGroupItems(gi);
   markDirty('skills');
 }
 
 function addSkillGroup() {
-  currentData.skills.push({ title: 'Nhóm mới', iconType: 'code', items: [] });
-  renderSkillGroups(currentData.skills);
-  markDirty('skills');
-  /* Auto scroll to new group */
-  const wrap = document.getElementById('skills-groups-wrap');
-  wrap.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  try {
+    currentData.skills.push({ title: 'Nhóm mới', iconType: 'code', items: [] });
+    renderSkillGroups(currentData.skills);
+    markDirty('skills');
+    /* Auto scroll to new group */
+    el('skills-groups-wrap').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) {
+    reportError('Không thêm được nhóm skill', err);
+  }
 }
 
 function getSkillGroupsFromDOM() {
@@ -401,7 +573,7 @@ function getSkillGroupsFromDOM() {
 
 /* ── Projects list ──────────────────────────────────────────── */
 function renderProjectsAdminList(projects) {
-  const list = document.getElementById('projectsAdminList');
+  const list = el('projectsAdminList');
   list.innerHTML = projects.map((p, i) => `
     <div class="project-admin-card" data-pid="${p.id}">
       <span class="drag-handle" title="Kéo để sắp xếp">⠿</span>
@@ -422,7 +594,13 @@ function renderProjectsAdminList(projects) {
   `).join('');
 
   list.querySelectorAll('.btn-edit-project').forEach(btn => {
-    btn.addEventListener('click', () => openModal(btn.dataset.pid));
+    btn.addEventListener('click', () => {
+      try {
+        openModal(btn.dataset.pid);
+      } catch (err) {
+        reportError('Không mở được project', err);
+      }
+    });
   });
   list.querySelectorAll('.btn-delete-project').forEach(btn => {
     btn.addEventListener('click', () => deleteProject(btn.dataset.pid));
@@ -431,28 +609,38 @@ function renderProjectsAdminList(projects) {
 
 function deleteProject(pid) {
   if (!confirm('Xoá project này? Không thể hoàn tác.')) return;
-  currentData.projects = currentData.projects.filter(p => p.id !== pid);
-  window.PortfolioData.save(currentData);
+  const previous = currentData.projects;
+  if (!previous.some(p => p.id === pid)) {
+    reportError('Không xoá được project', new Error(`project "${pid}" not found`));
+    return;
+  }
+  currentData.projects = previous.filter(p => p.id !== pid);
+  if (!persist('Xoá project')) {
+    currentData.projects = previous;   /* keep the UI in sync with what is stored */
+    return;
+  }
   renderProjectsAdminList(currentData.projects);
   showToast('🗑️ Đã xoá project', 'success');
 }
 
 /* ── Project modal ──────────────────────────────────────────── */
 function openModal(pid) {
-  editingProjectId = pid;
-  const modal = document.getElementById('projectModal');
-  document.getElementById('modalTitle').textContent = pid ? 'Sửa Project' : 'Thêm Project mới';
-
   const proj = pid ? currentData.projects.find(p => p.id === pid) : null;
+  if (pid && !proj) throw new Error(`project "${pid}" not found`);
+  if (!tagInputs.stack) throw new Error('Tag input "stack" không khởi tạo được');
+
+  editingProjectId = pid;
+  const modal = el('projectModal');
+  el('modalTitle').textContent = pid ? 'Sửa Project' : 'Thêm Project mới';
 
   /* Fill form */
-  document.getElementById('proj-title').value    = proj?.title  || '';
-  document.getElementById('proj-desc').value     = proj?.desc   || '';
-  document.getElementById('proj-github').value   = proj?.github || '';
-  document.getElementById('proj-demo').value     = proj?.demo   || '';
+  el('proj-title').value    = proj?.title  || '';
+  el('proj-desc').value     = proj?.desc   || '';
+  el('proj-github').value   = proj?.github || '';
+  el('proj-demo').value     = proj?.demo   || '';
 
   const imgUrl = proj?.image || '';
-  document.getElementById('proj-image-url').value = imgUrl;
+  el('proj-image-url').value = imgUrl;
   updateImagePreview(imgUrl);
 
   /* Stack */
@@ -460,92 +648,122 @@ function openModal(pid) {
 
   /* Filter tags */
   const tags = proj?.filterTags || '';
-  document.getElementById('tag-fullstack').checked = tags.includes('fullstack');
-  document.getElementById('tag-frontend').checked  = tags.includes('frontend');
-  document.getElementById('tag-team').checked      = tags.includes('team');
+  el('tag-fullstack').checked = tags.includes('fullstack');
+  el('tag-frontend').checked  = tags.includes('frontend');
+  el('tag-team').checked      = tags.includes('team');
 
   /* Badges */
   const badges = proj?.badges || [];
   const teamBadge = badges.find(b => b.type === 'team');
-  document.getElementById('badge-team').checked         = !!teamBadge;
-  document.getElementById('badge-team-count').value     = teamBadge ? (teamBadge.text.match(/\d+/)?.[0] || 3) : 3;
-  document.getElementById('badge-solo').checked         = badges.some(b => b.type === 'solo');
-  document.getElementById('badge-ai').checked           = badges.some(b => b.type === 'ai');
-  document.getElementById('badge-fullstack-cat').checked = badges.some(b => b.text === 'Full-Stack');
-  document.getElementById('badge-frontend-cat').checked  = badges.some(b => b.text === 'Frontend');
+  el('badge-team').checked          = !!teamBadge;
+  el('badge-team-count').value      = teamBadge ? (teamBadge.text.match(/\d+/)?.[0] || 3) : 3;
+  el('badge-solo').checked          = badges.some(b => b.type === 'solo');
+  el('badge-ai').checked            = badges.some(b => b.type === 'ai');
+  el('badge-fullstack-cat').checked = badges.some(b => b.text === 'Full-Stack');
+  el('badge-frontend-cat').checked  = badges.some(b => b.text === 'Frontend');
 
   /* Case study */
-  document.getElementById('proj-cs-problem').value  = proj?.caseStudy?.problem  || '';
-  document.getElementById('proj-cs-solution').value = proj?.caseStudy?.solution || '';
-  document.getElementById('proj-cs-result').value   = proj?.caseStudy?.result   || '';
+  el('proj-cs-problem').value  = proj?.caseStudy?.problem  || '';
+  el('proj-cs-solution').value = proj?.caseStudy?.solution || '';
+  el('proj-cs-result').value   = proj?.caseStudy?.result   || '';
 
   modal.classList.add('open');
-  document.getElementById('proj-title').focus();
+  el('proj-title').focus();
 }
 
 function closeModal() {
-  document.getElementById('projectModal').classList.remove('open');
+  document.getElementById('projectModal')?.classList.remove('open');
   editingProjectId = null;
 }
 
 function saveProjectFromModal() {
-  const title = document.getElementById('proj-title').value.trim();
-  if (!title) { showToast('⚠️ Tên dự án không được để trống', 'error'); return; }
+  let proj;
+  try {
+    proj = readProjectFromModal();
+  } catch (err) {
+    reportError('Không đọc được dữ liệu project', err);
+    return false;
+  }
+  if (!proj) return false;   /* validation already reported to the user */
+
+  const previous = currentData.projects;
+  if (editingProjectId) {
+    const idx = previous.findIndex(p => p.id === editingProjectId);
+    if (idx < 0) {
+      reportError('Không lưu được project', new Error(`project "${editingProjectId}" no longer exists`));
+      return false;
+    }
+    currentData.projects = previous.map((p, i) => (i === idx ? proj : p));
+  } else {
+    if (previous.some(p => p.id === proj.id)) {
+      showToast('⚠️ Đã có project với tên tương tự — hãy đổi tên dự án', 'error');
+      return false;
+    }
+    currentData.projects = [...previous, proj];
+  }
+
+  if (!persist('Lưu project')) {
+    currentData.projects = previous;   /* keep the UI in sync with what is stored */
+    return false;
+  }
+  renderProjectsAdminList(currentData.projects);
+  closeModal();
+  showToast('✅ Đã lưu project!', 'success');
+  return true;
+}
+
+/** Reads the modal form. Returns null when user-facing validation fails. */
+function readProjectFromModal() {
+  if (!tagInputs.stack) throw new Error('Tag input "stack" không khởi tạo được');
+
+  const title = el('proj-title').value.trim();
+  if (!title) { showToast('⚠️ Tên dự án không được để trống', 'error'); return null; }
+
+  const id = editingProjectId || slugify(title);
+  if (!id) { showToast('⚠️ Tên dự án phải chứa ít nhất một chữ cái hoặc số', 'error'); return null; }
 
   /* Build filter tags string */
   const tagParts = [];
-  if (document.getElementById('tag-fullstack').checked) tagParts.push('fullstack');
-  if (document.getElementById('tag-frontend').checked)  tagParts.push('frontend');
-  if (document.getElementById('tag-team').checked)      tagParts.push('team');
+  if (el('tag-fullstack').checked) tagParts.push('fullstack');
+  if (el('tag-frontend').checked)  tagParts.push('frontend');
+  if (el('tag-team').checked)      tagParts.push('team');
 
   /* Build badges */
   const badges = [];
-  if (document.getElementById('badge-team').checked) {
-    const count = document.getElementById('badge-team-count').value || '3';
+  if (el('badge-team').checked) {
+    const count = el('badge-team-count').value || '3';
     badges.push({ text: `👥 Nhóm ${count} người`, type: 'team' });
   }
-  if (document.getElementById('badge-solo').checked)         badges.push({ text: '👤 Solo',    type: 'solo' });
-  if (document.getElementById('badge-ai').checked)           badges.push({ text: '🤖 AI',      type: 'ai'   });
-  if (document.getElementById('badge-fullstack-cat').checked)badges.push({ text: 'Full-Stack', type: ''     });
-  if (document.getElementById('badge-frontend-cat').checked) badges.push({ text: 'Frontend',   type: ''     });
+  if (el('badge-solo').checked)          badges.push({ text: '👤 Solo',    type: 'solo' });
+  if (el('badge-ai').checked)            badges.push({ text: '🤖 AI',      type: 'ai'   });
+  if (el('badge-fullstack-cat').checked) badges.push({ text: 'Full-Stack', type: ''     });
+  if (el('badge-frontend-cat').checked)  badges.push({ text: 'Frontend',   type: ''     });
 
   /* Build case study */
-  const csP = document.getElementById('proj-cs-problem').value.trim();
-  const csS = document.getElementById('proj-cs-solution').value.trim();
-  const csR = document.getElementById('proj-cs-result').value.trim();
+  const csP = el('proj-cs-problem').value.trim();
+  const csS = el('proj-cs-solution').value.trim();
+  const csR = el('proj-cs-result').value.trim();
   const caseStudy = (csP || csS || csR)
     ? { problem: csP, solution: csS, result: csR }
     : null;
 
-  const proj = {
-    id:          editingProjectId || slugify(title),
+  return {
+    id,
     title,
-    desc:        document.getElementById('proj-desc').value.trim(),
-    filterTags:  tagParts.join(' '),
-    image:       document.getElementById('proj-image-url').value.trim(),
-    stack:       tagInputs.stack.get(),
+    desc:       el('proj-desc').value.trim(),
+    filterTags: tagParts.join(' '),
+    image:      el('proj-image-url').value.trim(),
+    stack:      tagInputs.stack.get(),
     badges,
     caseStudy,
-    github:      document.getElementById('proj-github').value.trim(),
-    demo:        document.getElementById('proj-demo').value.trim(),
+    github:     el('proj-github').value.trim(),
+    demo:       el('proj-demo').value.trim(),
   };
-
-  if (editingProjectId) {
-    const idx = currentData.projects.findIndex(p => p.id === editingProjectId);
-    if (idx >= 0) currentData.projects[idx] = proj;
-  } else {
-    currentData.projects.push(proj);
-  }
-
-  window.PortfolioData.save(currentData);
-  renderProjectsAdminList(currentData.projects);
-  closeModal();
-  showToast('✅ Đã lưu project!', 'success');
 }
 
 /* ── Image preview ──────────────────────────────────────────── */
 function updateImagePreview(src) {
-  const wrap = document.getElementById('imgPreviewWrap');
+  const wrap = el('imgPreviewWrap');
   if (!src) {
     wrap.innerHTML = `
       <div class="img-preview-placeholder">
@@ -567,8 +785,8 @@ function updateImagePreview(src) {
 /* ── Tag input factory ──────────────────────────────────────── */
 function createTagInput(listId, inputId) {
   let items = [];
-  const listEl  = document.getElementById(listId);
-  const inputEl = document.getElementById(inputId);
+  const listEl  = el(listId);
+  const inputEl = el(inputId);
 
   function render() {
     listEl.innerHTML = items.map((item, i) => `
@@ -580,7 +798,11 @@ function createTagInput(listId, inputId) {
 
   listEl.addEventListener('click', e => {
     if (e.target.classList.contains('tag-remove')) {
-      const idx = parseInt(e.target.dataset.idx);
+      const idx = parseInt(e.target.dataset.idx, 10);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= items.length) {
+        reportError('Không xoá được tag', new Error(`invalid tag index "${e.target.dataset.idx}" in #${listId}`));
+        return;
+      }
       items.splice(idx, 1);
       render();
       inputEl.closest('.admin-panel')?.dispatchEvent(new Event('input', {bubbles:true}));
@@ -610,11 +832,17 @@ function createTagInput(listId, inputId) {
 /* ── Toast ──────────────────────────────────────────────────── */
 let toastTimer = null;
 function showToast(msg, type = 'success') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = `toast ${type} show`;
+  const toastEl = document.getElementById('toast');
+  if (!toastEl) {
+    /* No toast host: still make the message visible somewhere. */
+    console[type === 'error' ? 'error' : 'log'](`[admin] ${msg}`);
+    if (type === 'error') alert(msg);
+    return;
+  }
+  toastEl.textContent = msg;
+  toastEl.className = `toast ${type} show`;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
 }
 
 /* ── Utilities ──────────────────────────────────────────────── */

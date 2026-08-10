@@ -3,44 +3,54 @@
    Runs after render.js has populated the DOM.
    ============================================= */
 
-document.addEventListener('DOMContentLoaded', () => {
-
-  // ── Typed text effect ────────────────────────
-  const typedEl = document.getElementById('typed');
-  if (typedEl) {
-    const data = window.PortfolioData.get();
-    const phrases = (data.hero && data.hero.phrases && data.hero.phrases.length)
-      ? data.hero.phrases
-      : ['Full-Stack Developer'];
-
-    let phraseIdx = 0, charIdx = 0, isDeleting = false;
-
-    function typeLoop() {
-      const phrase = phrases[phraseIdx];
-      typedEl.textContent = isDeleting
-        ? phrase.slice(0, charIdx - 1)
-        : phrase.slice(0, charIdx + 1);
-
-      isDeleting ? charIdx-- : charIdx++;
-
-      if (!isDeleting && charIdx > phrase.length) {
-        isDeleting = true;
-        setTimeout(typeLoop, 1800);
-        return;
-      }
-      if (isDeleting && charIdx < 0) {
-        isDeleting = false;
-        charIdx = 0;
-        phraseIdx = (phraseIdx + 1) % phrases.length;
-      }
-      setTimeout(typeLoop, isDeleting ? 50 : 90);
-    }
-    typeLoop();
+/* Runs one init step in isolation: a failure in one feature must not leave the
+   remaining interactions unbound, and must not disappear without a trace. */
+function initStep(name, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error(`[main] "${name}" initialisation failed:`, err);
   }
+}
 
-  // ── Nav: scroll style & active link ──────────
+function initTypedText() {
+  const typedEl = document.getElementById('typed');
+  if (!typedEl) return;
+
+  const data = window.PortfolioData.get();
+  const phrases = (Array.isArray(data.hero?.phrases) ? data.hero.phrases : [])
+    .filter(p => typeof p === 'string' && p.length);
+  if (!phrases.length) phrases.push('Full-Stack Developer');
+
+  let phraseIdx = 0, charIdx = 0, isDeleting = false;
+
+  function typeLoop() {
+    const phrase = phrases[phraseIdx];
+    typedEl.textContent = isDeleting
+      ? phrase.slice(0, charIdx - 1)
+      : phrase.slice(0, charIdx + 1);
+
+    isDeleting ? charIdx-- : charIdx++;
+
+    if (!isDeleting && charIdx > phrase.length) {
+      isDeleting = true;
+      setTimeout(typeLoop, 1800);
+      return;
+    }
+    if (isDeleting && charIdx < 0) {
+      isDeleting = false;
+      charIdx = 0;
+      phraseIdx = (phraseIdx + 1) % phrases.length;
+    }
+    setTimeout(typeLoop, isDeleting ? 50 : 90);
+  }
+  typeLoop();
+}
+
+function initNav() {
   const nav      = document.getElementById('nav');
   const navLinks = document.querySelectorAll('.nav__links a');
+  if (!nav) throw new Error('Missing #nav element');
 
   function getSection() {
     const sections = document.querySelectorAll('section[id]');
@@ -61,25 +71,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('scroll', updateNav, { passive: true });
   updateNav();
+}
 
-  // ── Mobile hamburger ──────────────────────────
+function initHamburger() {
   const hamburger    = document.getElementById('hamburger');
   const navLinksList = document.getElementById('navLinks');
+  if (!hamburger) return;
+  if (!navLinksList) throw new Error('Missing #navLinks element — hamburger cannot toggle the menu');
 
-  if (hamburger) {
-    hamburger.addEventListener('click', () => {
-      hamburger.classList.toggle('open');
-      navLinksList.classList.toggle('open');
+  hamburger.addEventListener('click', () => {
+    hamburger.classList.toggle('open');
+    navLinksList.classList.toggle('open');
+  });
+  navLinksList.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      hamburger.classList.remove('open');
+      navLinksList.classList.remove('open');
     });
-    navLinksList.querySelectorAll('a').forEach(a => {
-      a.addEventListener('click', () => {
-        hamburger.classList.remove('open');
-        navLinksList.classList.remove('open');
-      });
-    });
+  });
+}
+
+function initScrollReveal() {
+  if (typeof IntersectionObserver === 'undefined') {
+    /* Without observer support, reveal everything instead of hiding content forever. */
+    document.querySelectorAll('.reveal').forEach(el => el.classList.add('visible'));
+    throw new Error('IntersectionObserver unsupported — scroll reveal disabled');
   }
 
-  // ── Scroll reveal ─────────────────────────────
   const revealObs = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
@@ -104,8 +122,9 @@ document.addEventListener('DOMContentLoaded', () => {
       revealObs.observe(el);
     });
   });
+}
 
-  // ── Project filter ────────────────────────────
+function initProjectFilter() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.filter-btn');
     if (!btn) return;
@@ -117,26 +136,41 @@ document.addEventListener('DOMContentLoaded', () => {
       card.classList.toggle('hidden', filter !== 'all' && !tags.includes(filter));
     });
   });
+}
 
-  // ── Contact form (demo) ───────────────────────
+function initContactForm() {
   document.addEventListener('submit', (e) => {
     if (!e.target.matches('#contactForm')) return;
     e.preventDefault();
 
+    const form      = e.target;
     const nameEl    = document.getElementById('cname');
     const emailEl   = document.getElementById('cemail');
     const messageEl = document.getElementById('cmessage');
+
+    const missing = { cname: nameEl, cemail: emailEl, cmessage: messageEl };
+    const missingIds = Object.keys(missing).filter(id => !missing[id]);
+    if (missingIds.length) {
+      console.error(`[main] contact form is missing field(s): ${missingIds.join(', ')}`);
+      return;
+    }
+
+    [nameEl, emailEl, messageEl].forEach(el => el.classList.remove('error'));
+
     let valid = true;
-
-    [nameEl, emailEl, messageEl].forEach(el => el && el.classList.remove('error'));
-
-    if (!nameEl?.value.trim())                                           { nameEl.classList.add('error');    valid = false; }
-    if (!emailEl?.value.trim() || !/^[^@]+@[^@]+\.[^@]+$/.test(emailEl.value)) { emailEl.classList.add('error');   valid = false; }
-    if (!messageEl?.value.trim())                                        { messageEl.classList.add('error'); valid = false; }
-    if (!valid) return;
+    if (!nameEl.value.trim())                                                 { nameEl.classList.add('error');    valid = false; }
+    if (!emailEl.value.trim() || !/^[^@]+@[^@]+\.[^@]+$/.test(emailEl.value)) { emailEl.classList.add('error');   valid = false; }
+    if (!messageEl.value.trim())                                              { messageEl.classList.add('error'); valid = false; }
+    if (!valid) {
+      [nameEl, emailEl, messageEl].find(el => el.classList.contains('error'))?.focus();
+      return;
+    }
 
     const btn = document.getElementById('submitBtn');
-    if (!btn) return;
+    if (!btn) {
+      console.error('[main] contact form is missing #submitBtn — cannot show submit feedback');
+      return;
+    }
     const orig = btn.innerHTML;
     btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Đã gửi!`;
     btn.disabled = true;
@@ -145,17 +179,36 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.innerHTML = orig;
       btn.disabled = false;
       btn.style.background = '';
-      e.target.reset();
+      form.reset();
     }, 3000);
   });
+}
 
-  // ── Smooth scroll for anchor links ───────────
+function initSmoothScroll() {
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
-    const target = document.querySelector(a.getAttribute('href'));
+    const href = a.getAttribute('href');
+    if (!href || href === '#') return;
+
+    let target = null;
+    try {
+      target = document.querySelector(href);
+    } catch (err) {
+      /* href is not a valid CSS selector (e.g. "#2024") — fall back to id lookup. */
+      target = document.getElementById(href.slice(1));
+      if (!target) console.warn(`[main] anchor target not found for "${href}":`, err);
+    }
     if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
+}
 
-  console.log('%c Portfolio loaded cleanly ✅', 'color:#8b5cf6;font-weight:bold;font-size:14px;');
+document.addEventListener('DOMContentLoaded', () => {
+  initStep('typed text',    initTypedText);
+  initStep('nav',           initNav);
+  initStep('hamburger',     initHamburger);
+  initStep('scroll reveal', initScrollReveal);
+  initStep('project filter',initProjectFilter);
+  initStep('contact form',  initContactForm);
+  initStep('smooth scroll', initSmoothScroll);
 });

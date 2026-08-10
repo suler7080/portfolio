@@ -170,23 +170,115 @@ const DEFAULT_DATA = {
   }
 };
 
+/* ─── Storage errors ─────────────────────────────────────── */
+class StorageError extends Error {
+  constructor(message, { cause, quotaExceeded = false } = {}) {
+    super(message);
+    this.name = 'StorageError';
+    this.cause = cause;
+    this.quotaExceeded = quotaExceeded;
+  }
+}
+
+const QUOTA_ERROR_NAMES = ['QuotaExceededError', 'NS_ERROR_DOM_QUOTA_REACHED'];
+
+function isQuotaError(err) {
+  return !!err && (QUOTA_ERROR_NAMES.includes(err.name) || err.code === 22 || err.code === 1014);
+}
+
+/* Access to localStorage itself throws in some privacy modes. */
+function getStore() {
+  try {
+    return window.localStorage;
+  } catch (err) {
+    throw new StorageError('localStorage không khả dụng trong trình duyệt này.', { cause: err });
+  }
+}
+
+/* Structural check — a corrupted or outdated payload must not reach the renderer. */
+function isValidData(data) {
+  return !!data
+    && typeof data === 'object'
+    && !Array.isArray(data)
+    && !!data.hero && typeof data.hero === 'object'
+    && !!data.about && typeof data.about === 'object'
+    && Array.isArray(data.skills)
+    && Array.isArray(data.projects)
+    && !!data.contact && typeof data.contact === 'object';
+}
+
 /* ─── Public API ─────────────────────────────────────────── */
 window.PortfolioData = {
+  StorageError,
+
+  /**
+   * Returns stored data, falling back to defaults when storage is unreadable
+   * or holds an invalid payload. Never throws; failures are reported to the
+   * console and to any listener of the `portfoliodata:error` window event.
+   */
   get() {
+    let raw;
     try {
-      const raw = localStorage.getItem(PORTFOLIO_KEY);
-      return raw ? JSON.parse(raw) : this.getDefault();
-    } catch {
+      raw = getStore().getItem(PORTFOLIO_KEY);
+    } catch (err) {
+      this.reportError('read', err);
       return this.getDefault();
     }
+    if (!raw) return this.getDefault();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      this.reportError('parse', new StorageError('Dữ liệu đã lưu bị hỏng (JSON không hợp lệ).', { cause: err }));
+      return this.getDefault();
+    }
+    if (!isValidData(parsed)) {
+      this.reportError('validate', new StorageError('Dữ liệu đã lưu không đúng cấu trúc — dùng dữ liệu mặc định.'));
+      return this.getDefault();
+    }
+    return parsed;
   },
+
+  /** Persists data. Throws StorageError so callers can surface the failure. */
   save(data) {
-    localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(data));
+    if (!isValidData(data)) {
+      throw new StorageError('Dữ liệu không đúng cấu trúc — huỷ lưu để tránh ghi đè bằng dữ liệu hỏng.');
+    }
+    let serialized;
+    try {
+      serialized = JSON.stringify(data);
+    } catch (err) {
+      throw new StorageError('Không thể chuyển dữ liệu sang JSON.', { cause: err });
+    }
+    try {
+      getStore().setItem(PORTFOLIO_KEY, serialized);
+    } catch (err) {
+      if (isQuotaError(err)) {
+        throw new StorageError(
+          'Hết dung lượng lưu trữ của trình duyệt. Ảnh upload dạng base64 thường là nguyên nhân — hãy dùng URL ảnh thay vì upload file.',
+          { cause: err, quotaExceeded: true }
+        );
+      }
+      throw new StorageError('Không thể lưu dữ liệu vào localStorage.', { cause: err });
+    }
   },
+
+  /** Clears stored data. Throws StorageError when removal fails. */
   reset() {
-    localStorage.removeItem(PORTFOLIO_KEY);
+    try {
+      getStore().removeItem(PORTFOLIO_KEY);
+    } catch (err) {
+      throw new StorageError('Không thể xoá dữ liệu đã lưu.', { cause: err });
+    }
   },
+
   getDefault() {
     return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  },
+
+  reportError(stage, error) {
+    console.error(`[PortfolioData] ${stage} failed:`, error);
+    window.dispatchEvent(new CustomEvent('portfoliodata:error', { detail: { stage, error } }));
   }
 };

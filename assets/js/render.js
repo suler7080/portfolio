@@ -18,8 +18,15 @@ const ICONS = {
 };
 
 /* ─── Helpers ────────────────────────────────────────────── */
+function mountPoint(id) {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing mount point #${id} in the document`);
+  return el;
+}
+
 function initials(name) {
-  const parts = name.trim().split(/\s+/);
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
@@ -28,12 +35,12 @@ function badgeClass(type) {
 }
 
 function stripProtocol(url) {
-  return url.replace(/^https?:\/\//, '');
+  return String(url || '').replace(/^https?:\/\//, '');
 }
 
 /* ─── Section renderers ──────────────────────────────────── */
 function renderHero(hero) {
-  document.getElementById('hero').innerHTML = `
+  mountPoint('hero').innerHTML = `
     <div class="hero__bg-grid"></div>
     <div class="hero__blob hero__blob--1"></div>
     <div class="hero__blob hero__blob--2"></div>
@@ -51,7 +58,7 @@ function renderHero(hero) {
         <a href="#contact" class="btn btn--ghost">Liên hệ</a>
       </div>
       <div class="hero__chips">
-        ${hero.chips.map(c => `<span class="chip">${c}</span>`).join('')}
+        ${(hero.chips || []).map(c => `<span class="chip">${c}</span>`).join('')}
       </div>
     </div>
     <div class="hero__scroll">
@@ -62,7 +69,7 @@ function renderHero(hero) {
 
 function renderAbout(about, heroName) {
   const ini = initials(heroName);
-  document.getElementById('about').innerHTML = `
+  mountPoint('about').innerHTML = `
     <div class="container">
       <h2 class="section__title">About <span class="accent">Me</span></h2>
       <div class="about__grid">
@@ -77,9 +84,9 @@ function renderAbout(about, heroName) {
           </div>
         </div>
         <div class="about__text">
-          ${about.bio.map(p => `<p>${p}</p>`).join('')}
+          ${(about.bio || []).map(p => `<p>${p}</p>`).join('')}
           <div class="about__facts">
-            ${about.stats.map(s => `
+            ${(about.stats || []).map(s => `
               <div class="fact">
                 <span class="fact__num">${s.num}</span>
                 <span class="fact__label">${s.label}</span>
@@ -91,19 +98,19 @@ function renderAbout(about, heroName) {
 }
 
 function renderSkills(skills) {
-  document.getElementById('skills').innerHTML = `
+  mountPoint('skills').innerHTML = `
     <div class="container">
       <h2 class="section__title">Tech <span class="accent">Stack</span></h2>
       <p class="section__sub">Những công nghệ tôi thực sự đã dùng trong dự án — không liệt kê cho đủ số.</p>
       <div class="skills__grid">
-        ${skills.map(g => `
+        ${(skills || []).map(g => `
           <div class="skill-group">
             <h3 class="skill-group__title">
               ${ICONS[g.iconType] || ICONS.code}
               ${g.title}
             </h3>
             <div class="skill-tags">
-              ${g.items.map(it => `
+              ${(g.items || []).map(it => `
                 <span class="skill-tag${it.primary ? ' skill-tag--primary' : ''}">${it.name}</span>
               `).join('')}
             </div>
@@ -117,7 +124,7 @@ function renderSkills(skills) {
 }
 
 function renderProjects(projects) {
-  document.getElementById('projects').innerHTML = `
+  mountPoint('projects').innerHTML = `
     <div class="container">
       <h2 class="section__title">Featured <span class="accent">Projects</span></h2>
       <p class="section__sub">Mỗi dự án đều giải quyết bài toán thực tế, không phải clone tutorial.</p>
@@ -128,10 +135,10 @@ function renderProjects(projects) {
         <button class="filter-btn"                    data-filter="team"      id="filter-team">Nhóm</button>
       </div>
       <div class="projects__grid" id="projectsGrid">
-        ${projects.map(p => `
-          <article class="project-card" data-tags="${p.filterTags}" id="project-${p.id}">
+        ${(projects || []).map(p => `
+          <article class="project-card" data-tags="${p.filterTags || ''}" id="project-${p.id}">
             <div class="project-card__img-wrap">
-              <img src="${p.image}" alt="${p.title}" loading="lazy" />
+              <img src="${p.image || ''}" alt="${p.title}" loading="lazy" />
               <div class="project-card__overlay">
                 <div class="project-card__links">
                   <a href="${p.github}" target="_blank" rel="noopener" class="icon-btn" aria-label="GitHub">${ICONS.github}</a>
@@ -141,7 +148,7 @@ function renderProjects(projects) {
             </div>
             <div class="project-card__body">
               <div class="project-card__meta">
-                ${p.badges.map(b => `<span class="project-badge ${badgeClass(b.type)}">${b.text}</span>`).join('')}
+                ${(p.badges || []).map(b => `<span class="project-badge ${badgeClass(b.type)}">${b.text}</span>`).join('')}
               </div>
               <h3 class="project-card__title">${p.title}</h3>
               <p class="project-card__desc">${p.desc}</p>
@@ -155,7 +162,7 @@ function renderProjects(projects) {
                   </div>
                 </details>` : ''}
               <div class="project-card__stack">
-                ${p.stack.map(s => `<code>${s}</code>`).join('')}
+                ${(p.stack || []).map(s => `<code>${s}</code>`).join('')}
               </div>
             </div>
           </article>`).join('')}
@@ -166,7 +173,7 @@ function renderProjects(projects) {
 function renderContact(contact) {
   const ghUser  = stripProtocol(contact.github);
   const liPath  = stripProtocol(contact.linkedin);
-  document.getElementById('contact').innerHTML = `
+  mountPoint('contact').innerHTML = `
     <div class="container">
       <h2 class="section__title">Get In <span class="accent">Touch</span></h2>
       <p class="section__sub">Tôi đang tìm cơ hội thực tập / fresher. Hãy liên hệ — tôi trả lời trong 24h!</p>
@@ -224,23 +231,60 @@ function renderContact(contact) {
 }
 
 function renderFooter(name) {
-  document.getElementById('footer').innerHTML = `
+  mountPoint('footer').innerHTML = `
     <div class="container">
       <p class="footer__copy">Designed &amp; built by <strong>${name}</strong> · ${new Date().getFullYear()}</p>
       <p class="footer__stack">Built with <span class="accent">HTML · CSS · Vanilla JS</span> — No framework overhead.</p>
     </div>`;
 }
 
+/* ─── Failure surface ────────────────────────────────────── */
+function renderSectionError(sectionId, error) {
+  const el = document.getElementById(sectionId);
+  if (!el) return;
+  el.innerHTML = `
+    <div class="container">
+      <p class="render-error" role="alert">
+        Không hiển thị được phần này. Thử <button type="button" class="render-error__reset">khôi phục dữ liệu mặc định</button>.
+      </p>
+    </div>`;
+  el.querySelector('.render-error__reset')?.addEventListener('click', () => {
+    try {
+      window.PortfolioData.reset();
+    } catch (resetErr) {
+      console.error('[render] reset failed:', resetErr);
+    }
+    location.reload();
+  });
+  console.error(`[render] section "${sectionId}" failed:`, error);
+}
+
+/* Renders one section in isolation so a bad payload can't blank the whole page. */
+function renderSection(sectionId, fn) {
+  try {
+    fn();
+    return true;
+  } catch (err) {
+    renderSectionError(sectionId, err);
+    return false;
+  }
+}
+
 /* ─── Entry point ────────────────────────────────────────── */
 function renderAll() {
   const data = window.PortfolioData.get();
-  document.title = `${data.hero.name} — Full-Stack Developer`;
-  renderHero(data.hero);
-  renderAbout(data.about, data.hero.name);
-  renderSkills(data.skills);
-  renderProjects(data.projects);
-  renderContact(data.contact);
-  renderFooter(data.hero.name);
+  const heroName = data.hero?.name || 'Portfolio';
+  document.title = `${heroName} — Full-Stack Developer`;
+
+  const results = [
+    renderSection('hero',     () => renderHero(data.hero)),
+    renderSection('about',    () => renderAbout(data.about, heroName)),
+    renderSection('skills',   () => renderSkills(data.skills)),
+    renderSection('projects', () => renderProjects(data.projects)),
+    renderSection('contact',  () => renderContact(data.contact)),
+    renderSection('footer',   () => renderFooter(heroName)),
+  ];
+  return results.every(Boolean);
 }
 
 document.addEventListener('DOMContentLoaded', renderAll);
