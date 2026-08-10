@@ -54,6 +54,16 @@ Chỉ cần mở `index.html` trong trình duyệt — không cần build step, 
 npx serve .
 ```
 
+## 🧪 Tests
+
+Unit test bằng [Vitest](https://vitest.dev) + jsdom, chạy trực tiếp trên các file trong `assets/js/`.
+
+```bash
+npm install
+npm test            # chạy toàn bộ unit test
+npm run coverage    # test + báo cáo coverage (text / html / lcov)
+```
+
 ## 🔐 Admin Panel
 
 Mở `admin.html` trong trình duyệt, đăng nhập bằng password mặc định `admin123`.
